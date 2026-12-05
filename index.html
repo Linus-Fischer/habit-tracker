@@ -181,7 +181,7 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
 .chk.p[aria-pressed=true]{background:color-mix(in srgb,var(--c) 45%,#fff);color:#13161b}
 .rem{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:var(--mute);margin:0 0 12px;min-height:44px}.rem input{width:20px;height:20px;margin:0;padding:0;border:0;accent-color:#2fbf71}
 .bk{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;margin-bottom:12px;font-size:14px}
-.bk[hidden]{display:none}.bk button{min-height:40px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;padding:0 14px;flex:none}
+.bk[hidden]{display:none}.bk.warn{border-color:#f5b82e;background:color-mix(in srgb,#f5b82e 14%,var(--card))}.bk button{min-height:40px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;padding:0 14px;flex:none}
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -193,6 +193,7 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
     <div style="display:flex;gap:8px"><button class="ib" id="gear" aria-label="Settings and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="ib" id="add" aria-label="Add habit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   </div>
+  <div class="bk warn" id="keyBan" hidden><span id="keyTxt">GitHub backup key expires soon</span><button type="button" id="keyNow">Renew</button></div>
   <div class="bk" id="bkBan" hidden><span id="bkTxt">Back up your habits</span><button type="button" id="bkNow">Save backup</button></div>
   <div id="main"></div>
   <div class="foot" id="sync">Saved on this device</div>
@@ -780,35 +781,44 @@ let ghCfg=null,ghTimer=null,ghBusy=false,ghAgain=false,ghSha=null;
 try{ghCfg=JSON.parse(localStorage.getItem(GHK)||'null')}catch(e){}
 const b64=t=>btoa(unescape(encodeURIComponent(t))),unb64=t=>decodeURIComponent(escape(atob(String(t).replace(/\s/g,''))));
 function ghSetStat(t){try{if(ghCfg){ghCfg.stat=t;localStorage.setItem(GHK,JSON.stringify(ghCfg))}}catch(e){}const el=$('ghStat');if(el)el.textContent=t}
-function ghFill(){$('ghRepo').value=ghCfg?ghCfg.repo:'';$('ghTok').value='';$('ghTok').placeholder=ghCfg?'Key saved on this phone':'Paste your GitHub key (github_pat_…)';$('ghStat').textContent=ghCfg?(ghCfg.stat||'Connected to '+ghCfg.repo):'Not set up.';$('ghOff').style.display=ghCfg?'':'none'}
+function ghFill(){$('ghRepo').value=ghCfg?ghCfg.repo:'';$('ghTok').value='';$('ghTok').placeholder=ghCfg?'Key saved on this phone':'Paste your GitHub key (github_pat_…)';$('ghStat').textContent=ghCfg?((ghCfg.stat||'Connected to '+ghCfg.repo)+(ghCfg.exp?' Key renews by '+new Date(ghCfg.exp).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'.':'')):'Not set up.';$('ghOff').style.display=ghCfg?'':'none'}
 async function gh(path,opt={}){const r=await fetch('https://api.github.com/repos/'+ghCfg.repo+path,Object.assign({cache:'no-store'},opt,{headers:Object.assign({'Authorization':'Bearer '+ghCfg.tok,'Accept':'application/vnd.github+json'},opt.headers||{})}));return r}
-async function ghCheck(){const r=await gh('');if(r.status===401)throw new Error('GitHub didn’t accept that key. Check you copied all of it.');if(r.status===404)throw new Error('Can’t find that repo with this key. Check the name and that the key has access to it.');if(!r.ok)throw new Error('GitHub error '+r.status+'.');const j=await r.json();if(!j.private)throw new Error('That repo is public. Backups only go to a private repo, so your data stays private.');return j}
+async function ghCheck(){const r=await gh('');try{const h=r.headers.get('github-authentication-token-expiration');if(h){const t=Date.parse(h.replace(' UTC','Z').replace(' ','T'));if(t)ghCfg.exp=t}}catch(e){}if(r.status===401)throw new Error('GitHub didn’t accept that key. Check you copied all of it.');if(r.status===404)throw new Error('Can’t find that repo with this key. Check the name and that the key has access to it.');if(!r.ok)throw new Error('GitHub error '+r.status+'.');const j=await r.json();if(!j.private)throw new Error('That repo is public. Backups only go to a private repo, so your data stays private.');return j}
 async function ghGetSha(){const r=await gh('/contents/backup.json');if(r.status===404)return null;if(!r.ok)throw new Error('GitHub error '+r.status+'.');const j=await r.json();return j}
 async function ghPush(){if(!ghCfg||!STANDALONE)return;if(ghBusy){ghAgain=true;return}ghBusy=true;ghAgain=false;
   try{if(ghSha===null){const j=await ghGetSha();ghSha=j?j.sha:''}
     const body={message:'Backup '+new Date().toISOString(),content:b64(JSON.stringify(state,null,1))};if(ghSha)body.sha=ghSha;
     let r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
     if(r.status===409||r.status===422){const j=await ghGetSha();ghSha=j?j.sha:'';if(ghSha)body.sha=ghSha;else delete body.sha;r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}})}
+    if(r.status===401){ghCfg.bad=true;keyBanner()}
     if(!r.ok)throw new Error(r.status===401?'GitHub key expired or was revoked. Add a new one in Settings.':'GitHub error '+r.status+'.');
-    const j=await r.json();ghSha=j.content&&j.content.sha||'';markBackup();ghSetStat('Backed up to GitHub '+new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}
+    const j=await r.json();ghSha=j.content&&j.content.sha||'';if(ghCfg.bad){ghCfg.bad=false;keyBanner()}markBackup();ghSetStat('Backed up to GitHub '+new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}
   catch(e){ghSetStat('Backup failed: '+(e.message||'no connection')+' It will retry on your next change.')}
   ghBusy=false;if(ghAgain)ghSchedule()}
+function keyBanner(){const b=$('keyBan');if(!b)return;if(!ghCfg||!STANDALONE){b.hidden=true;return}
+  const exp=ghCfg.exp||((ghCfg.at||Date.now())+90*864e5),left=Math.ceil((exp-Date.now())/864e5);
+  if(ghCfg.bad){$('keyTxt').textContent='GitHub backup stopped: the key expired or was revoked';b.hidden=false}
+  else if(left<=7){$('keyTxt').textContent=left>1?'GitHub backup key expires in '+left+' days':left===1?'GitHub backup key expires tomorrow':'GitHub backup key has expired';b.hidden=false}
+  else b.hidden=true;
+  const el=$('ghStat');if(el&&ghCfg&&!ghCfg.bad&&left>0)el.dataset.exp=new Date(exp).toLocaleDateString()}
+$('keyNow').addEventListener('click',()=>{$('gear').click();setTimeout(()=>{$('ghTok').focus();$('ghStat').textContent='Paste a new key and tap Connect. Steps: github.com/settings/personal-access-tokens, then Regenerate token on “Habits backup”.'},200)});
 function ghSchedule(){if(!ghCfg||!STANDALONE)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghPush,5000)}
 $('ghSave').addEventListener('click',async()=>{const repo=$('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$|\/$/g,'');const tok=$('ghTok').value.trim()||(ghCfg&&ghCfg.tok)||'';
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('ghStat').textContent='Type the repo as owner/name, e.g. Linus-Fischer/habit-data.';return}
   if(!tok){$('ghStat').textContent='Paste your GitHub key first.';return}
   const prev=ghCfg;ghCfg={repo,tok};ghSha=null;$('ghStat').textContent='Checking…';
-  try{await ghCheck();localStorage.setItem(GHK,JSON.stringify(ghCfg));ghFill();ghSetStat('Connected. Backing up now…');await ghPush()}catch(e){ghCfg=prev;$('ghStat').textContent=e.message||'Couldn’t reach GitHub.'}});
-$('ghOff').addEventListener('click',()=>{ghCfg=null;ghSha=null;try{localStorage.removeItem(GHK)}catch(e){}ghFill();$('ghStat').textContent='Automatic backup is off. The key was removed from this phone.'});
+  try{await ghCheck();ghCfg.at=Date.now();if(!ghCfg.exp)ghCfg.exp=ghCfg.at+90*864e5;ghCfg.bad=false;localStorage.setItem(GHK,JSON.stringify(ghCfg));ghFill();keyBanner();ghSetStat('Connected. Backing up now…');await ghPush()}catch(e){ghCfg=prev;$('ghStat').textContent=e.message||'Couldn’t reach GitHub.'}});
+$('ghOff').addEventListener('click',()=>{ghCfg=null;ghSha=null;try{localStorage.removeItem(GHK)}catch(e){}ghFill();keyBanner();$('ghStat').textContent='Automatic backup is off. The key was removed from this phone.'});
 $('ghRestore').addEventListener('click',async()=>{if(!ghCfg){$('ghStat').textContent='Connect GitHub first.';return}$('ghStat').textContent='Fetching backup…';
   try{const j=await ghGetSha();if(!j){$('ghStat').textContent='No backup on GitHub yet.';return}ghSha=j.sha;let txt=j.content?unb64(j.content):'';
     if(!txt&&j.download_url){const r=await gh('/contents/backup.json',{headers:{'Accept':'application/vnd.github.raw'}});txt=await r.text()}
     if(restoreText(txt))$('ghStat').textContent='Restored from GitHub.'}catch(e){$('ghStat').textContent='Couldn’t restore: '+(e.message||'no connection')}});
+keyBanner();document.addEventListener('visibilitychange',()=>{if(!document.hidden)keyBanner()});
 $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').value.trim());if(!d||!Array.isArray(d.habits))throw 0;
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261205232925';
+const APP_VERSION='20261205234014';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
