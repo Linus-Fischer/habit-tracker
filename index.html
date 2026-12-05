@@ -686,6 +686,8 @@ function seed(){if(state.habits.length)return migrate();const c=key(today());SEE
 function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},mig:x.mig||0,cstamp:x.cstamp||''}}
 
 state.habits.forEach(norm);render();
+document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'){if(i.value==='0'){i.dataset.z='1';i.value=''}if(!i.placeholder)i.placeholder='0'}});
+document.addEventListener('focusout',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'&&i.value===''&&i.dataset.z){i.value='0';delete i.dataset.z;i.dispatchEvent(new Event('input',{bubbles:true}))}});
 const STANDALONE=!(window.claude&&window.claude.use)&&!/claude|anthropic/i.test(location.hostname)&&location.protocol!=='about:'&&!/^(null|)$/.test(location.origin||'');
 const PWK='habit-tracker-pw';
 async function hashPw(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('habits:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=0;for(const c of 'habits:'+p)h=(h*31+c.charCodeAt(0))|0;return 'x'+h}}
