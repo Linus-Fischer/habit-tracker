@@ -20,3 +20,6 @@ Served from GitHub Pages, the same `index.html` runs as a standalone app:
 - A password, set on first open, locks the app on that device. It is a screen lock, not encryption: the code and `counts.json` are visible to anyone who can see this repository.
 - Data is saved in the device's local storage. Use Settings, then Copy backup, to keep a copy.
 - `counts.json` carries word-count updates. The app applies each new `stamp` once.
+
+## Automatic backup to GitHub
+Settings has an option to back up to a **private** GitHub repo, for example `Linus-Fischer/habit-data`. It uses a fine-grained token with Contents read and write access to that one repo. The token is stored only in the phone's local storage and never in this repository. The app refuses to back up to a public repo. It writes `backup.json` about 5 seconds after each change.
