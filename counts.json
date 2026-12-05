@@ -1,0 +1,8 @@
+{
+  "stamp": "2026-12-05T05:28Z-1",
+  "items": [
+    {"lang": "korean", "kind": "words", "total": 159, "goal": 1500, "asOf": "2026-12-04"},
+    {"lang": "chinese", "kind": "words", "total": 360, "goal": 500, "asOf": "2026-12-04"},
+    {"lang": "chinese", "kind": "characters", "total": 328, "goal": 1000, "asOf": "2026-12-04"}
+  ]
+}

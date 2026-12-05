@@ -13,3 +13,10 @@ A personal habit and language-study tracker that runs as a single web page (`ind
 The live app is a Claude artifact. It saves data per user through the artifact `db` capability (`data/users/<id>/tracker`), with a localStorage copy on the device. Opened as a plain file, it runs on localStorage only.
 
 Count updates sent in chat are written to the shared `admin/counts` document, and the app applies each new `stamp` once.
+
+## Phone app (GitHub Pages)
+Served from GitHub Pages, the same `index.html` runs as a standalone app:
+- Add it to the iPhone home screen from Safari (Share, then Add to Home Screen) for a full-screen app with its own icon.
+- A password, set on first open, locks the app on that device. It is a screen lock, not encryption: the code and `counts.json` are visible to anyone who can see this repository.
+- Data is saved in the device's local storage. Use Settings, then Copy backup, to keep a copy.
+- `counts.json` carries word-count updates. The app applies each new `stamp` once.
