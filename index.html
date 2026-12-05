@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e1116">
+<title>Habit Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, focused, a pocket tool opened twice a day.
+   IDEA: a wall of tally tiles; every habit is a card whose grid of days fills in with its own colour.
+   PICTURE: the habit cards themselves, each with a wide grid of the last months.
+   COLOUR and TYPE: near-black night ground (light theme: soft paper), one colour per habit; Outfit + Inter.
+   LAYOUT: one phone column, top bar with add, cards stacked, bottom sheet for detail and editing. */
+:root{color-scheme:dark light;
+--bg:light-dark(#f3f4f6,#0e1116);--card:light-dark(#ffffff,#171b22);--card2:light-dark(#f1f3f6,#1f242d);
+--ink:light-dark(#13161b,#eef1f5);--mute:light-dark(#69707c,#8b93a1);--line:light-dark(#e3e6eb,#262c36);--off:light-dark(#e9ecf0,#232934)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.1}
+.app{max-width:600px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px 14px}
+.bar h1{font-size:32px}
+.bar p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.ib{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+.ib svg{width:22px;height:22px}
+.list{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;cursor:pointer}
+.ch{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);flex:none}
+.ico svg{width:24px;height:24px}
+.nm{font:600 17px/1.2 Outfit,Inter,sans-serif;overflow-wrap:anywhere}
+.ds{font-size:13px;color:var(--mute);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.st{color:var(--c);font-weight:600}
+.chk{width:48px;height:48px;border-radius:14px;border:0;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);display:grid;place-items:center;transition:transform .15s}
+.chk svg{width:26px;height:26px}
+.chk[aria-pressed=true]{background:var(--c);color:#fff}
+.chk:active{transform:scale(.9)}
+.chk.pop{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.15)}}
+.grid{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:3px;margin-top:14px;width:100%}
+.wk{display:grid;grid-template-rows:repeat(7,auto);gap:3px}
+.wk i{display:block;width:100%;aspect-ratio:1;border-radius:22%;background:var(--off)}
+@media(max-width:480px){.grid{grid-template-columns:repeat(18,minmax(0,1fr))}.wk:nth-child(-n+8){display:none}}
+.wk i.y{background:var(--c)}
+.wk i.f{visibility:hidden}
+.wk i.t{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 20px;text-align:center}
+.empty h2{font-size:24px;margin-bottom:6px}.empty p{color:var(--mute);margin:0 0 16px}
+.primary{min-height:52px;padding:0 22px;border:0;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:600}
+.ghost{min-height:52px;padding:0 18px;border-radius:16px;border:1px solid var(--line);background:transparent;font-weight:600}
+.danger{color:#ff6b6b}
+.foot{font-size:12px;color:var(--mute);text-align:center;margin-top:22px}
+dialog{border:0;padding:0;background:transparent;max-width:none;width:100%;margin:auto 0 0;max-height:calc(100% - env(safe-area-inset-top) - 24px);color:var(--ink);overscroll-behavior:contain}
+dialog#dDet{margin:0;height:100%;max-height:none;background:var(--bg)}
+#det{border-radius:0;min-height:100%;max-width:600px;padding:0 16px calc(28px + env(safe-area-inset-bottom));background:var(--bg)}
+.dtop{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 0 12px;margin-bottom:6px}
+.dtop h2{font-size:22px;flex:1;overflow-wrap:anywhere}
+.back{min-height:46px;padding:0 14px 0 8px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;display:flex;align-items:center;gap:2px;flex:none}
+.back svg{width:22px;height:22px}
+.dbot{margin:0 0 14px}
+.dbot button{display:block;width:100%;min-height:54px;border:0;border-radius:16px;background:var(--c);color:#fff;font:600 17px Inter,sans-serif}
+.chk .lt2{font:700 13px Inter,sans-serif}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.sheet{background:var(--card);border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-width:600px;margin:0 auto}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.sh h2{font-size:24px;flex:1;overflow-wrap:anywhere}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.nums div{background:var(--card2);border-radius:14px;padding:10px 12px}
+.nums strong{display:block;font:700 26px/1.1 Outfit,sans-serif}
+.nums span{font-size:12px;color:var(--mute)}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mh strong{font:600 17px Outfit,sans-serif}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.cal .dn{font-size:12px;color:var(--mute)}
+.cal button{aspect-ratio:1;border:0;border-radius:12px;background:var(--off);font-weight:600;font-size:15px;min-height:40px}
+.cal button.y{background:var(--c);color:#fff}
+.cal button.t{box-shadow:inset 0 0 0 2px var(--ink)}
+.cal button:disabled{opacity:.3;cursor:default}
+.hint{font-size:12px;color:var(--mute);margin:8px 0 0}
+.acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}.acts>*{flex:1}
+label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.sheet input[type=text]{width:100%;font-size:17px;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.dw{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600}
+.dw[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw{width:40px;height:40px;border-radius:12px;border:0;background:var(--c)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--ink)}
+.ip{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;display:grid;place-items:center}
+.ip svg{width:22px;height:22px}
+.ip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a303b;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:12px;z-index:9;max-width:calc(100% - 32px)}
+.toast.show{display:flex}
+.toast button{min-height:40px;border:0;border-radius:10px;background:#fff;color:#111;font-weight:700;padding:0 14px}
+.sk{display:flex;gap:4px;flex-wrap:wrap}
+.sk b{font:600 11px Inter,sans-serif;padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--k) 22%,transparent);color:var(--k)}
+.goal{width:100%;min-height:56px;border-radius:16px;border:1.5px solid var(--line);background:transparent;font-weight:600;display:flex;align-items:center;gap:12px;padding:0 14px;text-align:start}
+.goal i{width:28px;height:28px;border-radius:9px;background:var(--off);display:grid;place-items:center;flex:none}
+.goal i svg{width:18px;height:18px;opacity:0}
+.goal[aria-pressed=true]{border-color:var(--c)}.goal[aria-pressed=true] i{background:var(--c);color:#fff}.goal[aria-pressed=true] i svg{opacity:1}
+.skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.skb{min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:transparent;font-weight:600}
+.skb[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:52px;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card2);font-size:24px;font-weight:600}
+.step input{width:100px;text-align:center;font:700 26px Outfit,sans-serif;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.chartbox .sess button{background:var(--card2)}
+.chartbox h3{font-size:16px;margin-bottom:2px}
+.chartbox p{margin:0 0 8px;font-size:12px;color:var(--mute)}
+.fig{position:relative;height:170px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:8px}
+.lg span{display:flex;align-items:center;gap:6px}.lg span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--k)}
+.lt{width:100%;justify-content:flex-start}
+.sheet input[type=number]{font-size:17px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 48px 84px 48px;gap:8px;align-items:center;margin-bottom:8px}
+.mrow span{font-weight:600;display:flex;align-items:center;gap:8px}.mrow span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--k)}
+.mrow button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:22px;font-weight:600}
+.sheet .mrow input{text-align:center;font:700 20px Outfit,sans-serif;padding:8px}
+.pb{height:6px;border-radius:4px;background:var(--off);overflow:hidden;margin-top:6px}.pb.big{height:12px;margin:8px 0 6px}
+.pb div{height:100%;background:var(--c);border-radius:4px}
+.pbl{font-size:12px;color:var(--mute);margin-top:3px}.pbl strong{color:var(--ink)}
+.mb{display:grid;gap:10px}
+.mb>div{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px}
+.mb span{font-weight:600}.mb i{height:10px;border-radius:5px;background:var(--off);overflow:hidden}.mb b{display:block;height:100%;background:var(--k);border-radius:5px}
+.mb em{font-style:normal;font-weight:600;white-space:nowrap;text-align:right}.mb small{grid-column:2/4;color:var(--mute);font-size:12px;margin-top:-4px}
+.lt.on,.dw[data-u][aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.msys{display:flex;gap:6px;margin-bottom:10px}.msys .dw{width:auto;padding:0 12px;height:36px;font-size:13px}
+.fig.lv{height:200px}
+.lg .dash::before{background:none;border:2px dashed currentColor;opacity:.6;width:6px;height:6px}
+.mst{margin-top:12px;display:grid;gap:6px}
+.msh,.msr{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.msh{font-size:12px;color:var(--mute)}
+.msr b{font-size:13px}.msr.ok b{color:var(--c)}
+.msr input{width:100%;font:14px Inter,sans-serif;padding:8px 6px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.sess{display:grid;gap:6px}
+.sess button{display:grid;gap:2px;text-align:start;border:0;background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px}
+.sd{font-weight:600;font-size:14px}.sp{font-size:13px;color:var(--mute)}.sn{font-size:14px;overflow-wrap:anywhere}
+.exh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.exh p{margin:4px 0 0}
+.ib.sm{width:40px;height:40px;border-radius:12px;font-size:20px}
+.exv{border-radius:12px;padding:10px 12px;margin:12px 0 6px;font-weight:600;font-size:15px;background:var(--card)}
+.exv.ok{background:color-mix(in srgb,#2fbf71 18%,var(--card))}.exv.no{background:color-mix(in srgb,#ff6b5a 16%,var(--card))}
+.secs{display:grid;gap:8px;margin:10px 0 4px}
+.sec{display:grid;grid-template-columns:76px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.sec.tot{margin-top:8px}.sec span{font-weight:600}.sec em{font-style:normal;font-weight:600;text-align:right;white-space:nowrap}
+.sec i{position:relative;height:12px;border-radius:6px;background:var(--off)}.sec b{display:block;height:100%;border-radius:6px;background:#2fbf71}
+.sec.low b{background:#ff8a5b}.sec u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);transform:translateX(-1px)}
+.tiny{font-size:12px;color:var(--mute);margin:6px 0 10px}
+.fig.ex{height:170px;margin:6px 0 4px}
+.primary.wide,.ghost.wide{width:100%;margin-top:12px}
+.two2{grid-template-columns:minmax(0,1fr) 96px 56px}.two2 em{font-style:normal;color:var(--mute)}
+.xr{display:grid;grid-template-columns:minmax(0,1fr) 84px 40px;gap:6px;margin-bottom:6px;align-items:center}
+.sheet .xr input{padding:10px;font-size:16px}
+.sheet input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:start}
+.sheet .din{width:100%;font-size:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <div><h1>Habits</h1><p id="sum">Today</p></div>
+    <button class="ib" id="add" aria-label="Add habit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="main"></div>
+  <div class="foot" id="sync">Saved on this device</div>
+</div>
+
+<dialog id="dDet"><div class="sheet" id="det"></div></dialog>
+
+<dialog id="dEd"><form class="sheet" id="form">
+  <h2 id="edT" style="font-size:24px;margin-bottom:4px">New habit</h2>
+  <label class="f" for="fName">Name</label>
+  <input type="text" id="fName" maxlength="40" placeholder="e.g. Exercise" autocomplete="off" required>
+  <label class="f" for="fDesc">Note (optional)</label>
+  <input type="text" id="fDesc" maxlength="60" placeholder="e.g. 1 hour" autocomplete="off">
+  <label class="f">Icon</label><div class="row" id="fIco"></div>
+  <label class="f">Colour</label><div class="row" id="fCol"></div>
+  <label class="f">Days</label><div class="row" id="fDays"></div>
+  <label class="f">Language log</label><button type="button" class="dw lt" id="fLang" aria-pressed="false" style="padding:0 14px">Log minutes per skill and new vocab</button>
+  <div id="fLangX">
+    <label class="f">Count vocab as</label><div class="row"><button type="button" class="dw lt" style="width:auto;padding:0 16px" data-u="words">Words</button><button type="button" class="dw lt" style="width:auto;padding:0 16px" data-u="characters">Characters</button></div>
+    <div class="two"><div><label class="f" for="fKnown">Already know</label><input type="number" inputmode="numeric" min="0" id="fKnown"></div><div><label class="f" for="fTarget">Goal (total)</label><input type="number" inputmode="numeric" min="0" id="fTarget"></div></div>
+    <label class="f" for="fU2">Second count (optional, e.g. characters)</label><input type="text" id="fU2" maxlength="20" autocomplete="off" placeholder="leave empty for none">
+    <div class="two"><div><label class="f" for="fKnown2">Already know</label><input type="number" inputmode="numeric" min="0" id="fKnown2"></div><div><label class="f" for="fTarget2">Goal (total)</label><input type="number" inputmode="numeric" min="0" id="fTarget2"></div></div>
+    <label class="f" for="fMin">Daily minutes goal (1 = any practice counts)</label><input type="number" inputmode="numeric" min="1" id="fMin">
+  </div>
+  <div class="acts"><button type="button" class="ghost" id="fCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  <div class="acts" id="fDelW"><button type="button" class="ghost danger" id="fDel">Delete habit</button></div>
+</form></dialog>
+
+<dialog id="dLog"><form class="sheet" id="lform">
+  <div class="sh"><div class="ico" id="lIco"></div><h2 id="lT">Log</h2></div>
+  <button type="button" class="goal" id="lGoal" aria-pressed="false"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span id="lGoalT">Hit my goal</span></button>
+  <label class="f">Minutes per skill <span id="lTot" style="float:right;color:var(--mute);font-weight:500"></span></label><div id="lSk"></div>
+  <label class="f" for="lVoc" id="lVocL">New words learned</label>
+  <div class="step"><button type="button" id="lMinus" aria-label="One fewer word">−</button><input id="lVoc" type="number" inputmode="numeric" min="0" max="9999" value="0"><button type="button" id="lPlus" aria-label="One more word">+</button></div>
+  <div id="lV2W"><label class="f" for="lVoc2" id="lVocL2">New characters learned</label>
+  <div class="step"><button type="button" id="lMinus2" aria-label="One fewer">−</button><input id="lVoc2" type="number" inputmode="numeric" min="0" max="9999" value="0"><button type="button" id="lPlus2" aria-label="One more">+</button></div></div>
+  <label class="f" for="lNote">Session notes</label>
+  <input type="text" id="lNote" maxlength="200" placeholder="e.g. Textbook ch. 4, podcast ep. 12, tutor call" autocomplete="off">
+  <div class="acts"><button type="button" class="ghost" id="lCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+</form></dialog>
+
+<dialog id="dTest"><form class="sheet" id="tform">
+  <h2 id="tTitle" style="font-size:24px">Log practice test</h2>
+  <label class="f" for="tDate">Date</label><input type="date" id="tDate" class="din">
+  <label class="f">Scores</label><div id="tSecs"></div>
+  <label class="f" for="tSrc">Which test? (optional)</label><input type="text" id="tSrc" maxlength="120" placeholder="e.g. past paper, mock test from a textbook" autocomplete="off">
+  <div class="acts"><button type="button" class="ghost" id="tCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  <div class="acts" id="tDelW"><button type="button" class="ghost danger" id="tDel">Delete this test</button></div>
+</form></dialog>
+<dialog id="dExam"><form class="sheet" id="xform">
+  <h2 style="font-size:24px">Your exam</h2>
+  <label class="f" for="xName">Exam</label><input type="text" id="xName" maxlength="60" autocomplete="off">
+  <label class="f" for="xDate">Exam date</label><input type="date" id="xDate" class="din">
+  <div class="two"><div><label class="f" for="xTot">Pass mark, total</label><input type="number" inputmode="numeric" id="xTot" placeholder="none"></div><div><label class="f" for="xEach">Pass mark, every section</label><input type="number" inputmode="numeric" id="xEach" placeholder="none"></div></div>
+  <label class="f" for="xNeed">Vocab needed (note)</label><input type="text" id="xNeed" maxlength="120" autocomplete="off" placeholder="e.g. about 500 words">
+  <label class="f">Sections and max points</label><div id="xSecs"></div>
+  <div class="row" style="margin-top:8px"><button type="button" class="ghost" id="xAdd" style="min-height:44px">+ Section</button><button type="button" class="ghost" id="xReset" style="min-height:44px">Use standard format</button></div>
+  <div class="acts"><button type="button" class="ghost" id="xCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tBtn">Undo</button></div>
+
+<script>
+{
+const COLORS=['#ff6b5a','#4d8dff','#f5b82e','#2fbf71','#14b8c4','#ef5da8','#9b7bff','#f08c2e'];
+const P='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS={
+ run:`<path d="M13 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"/><path d="M7 21l3-5 3 2v4M9 11l3-3 3 3 3 1M12 8l-2 5 3 3"/>`,
+ lift:`<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>`,
+ talk:`<path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M20 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-3-3h-4"/>`,
+ book:`<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>`,
+ drop:`<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>`,
+ moon:`<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>`,
+ leaf:`<path d="M5 19c0-8 5-14 15-14c0 10-6 15-14 15"/><path d="M5 19l8-8"/>`,
+ heart:`<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>`,
+ star:`<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>`};
+const PEN=`<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>`;
+const svg=k=>`<svg viewBox="0 0 24 24" ${P}>${ICONS[k]||ICONS.star}</svg>`;
+const CHECK=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const SEED=[['Exercise','','lift','#ff6b5a'],['Korean','Study 1 hour','talk','#4d8dff'],['Chinese','Study 1 hour','talk','#f5b82e'],['German','','talk','#2fbf71']];
+const SK=[['r','Reading','#4d8dff'],['w','Writing','#f5b82e'],['l','Listening','#2fbf71'],['s','Speaking','#ef5da8']];
+const DOW=['S','M','T','W','T','F','S'],DAYN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const LS='habit-tracker-v1';
+const guessIcon=n=>/exer|gym|work|lift/i.test(n)?'lift':/run|walk/i.test(n)?'run':/korean|chinese|japan|spanish|french|lang/i.test(n)?'talk':/read/i.test(n)?'book':/water/i.test(n)?'drop':/sleep/i.test(n)?'moon':'star';
+
+let state={habits:[],log:{},notes:{}},dbRef=null,saving=false,pending=false,lastSaved='',syncMsg='Saved on this device';
+let detId=null,calM=null,editing=null,draft=null,undoFn=null,tt=null;
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&Array.isArray(s.habits)){state=s;state.notes=state.notes||{}}}catch(e){}
+
+const norm=h=>{if(h.lang===undefined)h.lang=/korean|chinese|japan|spanish|french|german|lang/i.test(h.name);if(h.lang){if(!h.unit)h.unit=/chinese|mandarin/i.test(h.name)?'characters':'words';h.known=Math.max(0,+h.known||0);if(h.target===undefined)h.target=/korean/i.test(h.name)?1500:/chinese|mandarin/i.test(h.name)?1000:0;h.goalMin=Math.max(1,+h.goalMin||(/german/i.test(h.name)?1:60));if(!h.exam){h.exam=exFor(h.name);h.exam.date='';h.exam.scores=[]}h.exam.scores=h.exam.scores||[];if(h.exam.name==='HSK 2'&&h.exam.sections.length===2&&h.exam.passTotal===120&&!h.exam.scores.length){const d=exFor('chinese');Object.assign(h.exam,{sections:d.sections,passTotal:d.passTotal,need:d.need})}if(!h.ms||!SYS[h.ms.sys])h.ms={sys:sysFor(h.name),t:{},r:{}};h.ms.t=h.ms.t||{};h.ms.r=h.ms.r||{}}h.icon=ICONS[h.icon]?h.icon:guessIcon(h.name);h.desc=h.desc||'';if(!Array.isArray(h.days)||!h.days.length)h.days=[0,1,2,3,4,5,6];return h};
+const isDone=(h,k)=>(state.log[k]||[]).includes(h.id);
+const sched=(h,d)=>h.days.includes(d.getDay());
+function streaks(h){
+  const t=today();let run=0,best=0;const first=Object.keys(state.log).filter(k=>state.log[k].includes(h.id)).sort()[0];
+  if(!first)return{cur:0,best:0};
+  for(let d=fromKey(first);d<=t;d=addDays(d,1)){
+    if(!sched(h,d))continue;
+    if(isDone(h,key(d))){run++;if(run>best)best=run}else if(key(d)!==key(t))run=0;
+  }return{cur:run,best};
+}
+function total(h){let n=0;for(const k in state.log)if(state.log[k].includes(h.id))n++;return n}
+function rate(h,n){let s=0,y=0;const t=today();for(let i=0;i<n;i++){const d=addDays(t,-i);if(!sched(h,d)||key(d)<h.created)continue;if(i===0&&!isDone(h,key(d)))continue;s++;if(isDone(h,key(d)))y++}return s?Math.round(y/s*100):0}
+
+function persist(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}if(dbRef){pending=true;flush()}}
+async function flush(){
+  if(saving||!pending)return;saving=true;pending=false;
+  const body=JSON.parse(JSON.stringify(state)),s=JSON.stringify(body);
+  try{if(s!==lastSaved){await dbRef.set(body);lastSaved=s}setSync('Saved to your account')}
+  catch(e){setSync(e&&e.code==='quota_exceeded'?'Storage is full':'Saved on this device only for now')}
+  saving=false;if(pending)flush();
+}
+function setSync(t){syncMsg=t;$('sync').textContent=t}
+
+function toggle(h,k){
+  const a=(state.log[k]||[]).slice(),i=a.indexOf(h.id);
+  if(i>=0)a.splice(i,1);else{a.push(h.id);if(k<h.created)h.created=k}
+  if(a.length)state.log[k]=a;else delete state.log[k];
+  persist();
+}
+
+function gridHTML(h){
+  const t=today(),end=addDays(t,6-t.getDay());let out='';
+  for(let w=25;w>=0;w--){
+    out+='<div class="wk">';
+    for(let r=0;r<7;r++){const d=addDays(end,-w*7-(6-r)),k=key(d);
+      out+=d>t?'<i class="f"></i>':`<i class="${isDone(h,k)?'y':''}${k===key(t)?' t':''}"></i>`}
+    out+='</div>';
+  }return out;
+}
+function render(pop){
+  const t=today(),k=key(t);
+  const due=state.habits.filter(h=>sched(h,t)),done=due.filter(h=>isDone(h,k)).length;
+  $('sum').textContent=state.habits.length?(t.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})+' · '+done+' of '+due.length+' done'):'Track what matters, one tap a day';
+  if(!state.habits.length){$('main').innerHTML=`<div class="empty"><h2>No habits yet</h2><p>Add your first habit to start filling in its grid.</p><button class="primary" data-new>Add a habit</button></div>`;return}
+  $('main').innerHTML='<div class="list">'+state.habits.map(h=>{
+    const on=isDone(h,k),s=streaks(h),off=!sched(h,t);
+    return `<div class="card" style="--c:${h.color}" data-open="${h.id}">
+      <div class="ch"><div class="ico">${svg(h.icon)}</div>
+      <div><div class="nm">${esc(h.name)}</div><div class="ds">${h.desc?`<span>${esc(h.desc)}</span>`:''}${s.cur?`<span class="st">${s.cur} day streak</span>`:''}${off?'<span>Rest day</span>':''}${h.lang?todayChips(h,k):''}</div>${h.lang?progressBar(h):''}</div>
+      <button class="chk${pop===h.id?' pop':''}" data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':CHECK}</button></div>
+      <div class="grid" aria-hidden="true">${gridHTML(h)}</div></div>`}).join('')+'</div>';
+}
+
+function openDet(id){detId=id;const t=today();calM=new Date(t.getFullYear(),t.getMonth(),1);drawDet();if(!$('dDet').open)$('dDet').showModal()}
+function drawDet(){
+  const h=state.habits.find(x=>x.id===detId);if(!h){if($('dDet').open)$('dDet').close();return}
+  const s=streaks(h),t=today(),y=calM.getFullYear(),m=calM.getMonth(),n=new Date(y,m+1,0).getDate(),lead=calM.getDay();
+  let cells=DOW.map(d=>`<div class="dn">${d}</div>`).join('')+'<div></div>'.repeat(lead);
+  for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=key(d);cells+=`<button data-day="${k}" class="${isDone(h,k)?'y':''}${k===key(t)?' t':''}" ${d>t?'disabled':''} aria-pressed="${isDone(h,k)}" aria-label="${d.toDateString()}">${i}</button>`}
+  const canNext=new Date(y,m+1,1)<=t;
+  $('det').style.setProperty('--c',h.color);
+  const tk=key(t),doneT=isDone(h,tk),nT=note(h,tk);
+  $('det').innerHTML=`<div class="dtop"><button class="back" id="dClose" aria-label="Back to habits"><svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg>Back</button><h2>${esc(h.name)}</h2>
+    <button class="ib" id="dEdit" aria-label="Edit habit"><svg viewBox="0 0 24 24" ${P}>${PEN}</svg></button></div><div class="dbot"><button type="button" id="dLogToday">${h.lang?(nT||doneT?"Edit today's log":"Log today's minutes"):(doneT?"Done today ✓ (tap to undo)":"Mark today done")}</button></div>
+    <div class="nums"><div><strong>${s.cur}</strong><span>Current streak</span></div><div><strong>${s.best}</strong><span>Best streak</span></div><div><strong>${total(h)}</strong><span>Days completed</span></div><div><strong>${rate(h,30)}%</strong><span>Last 30 days</span></div></div>${h.lang?chartsHTML(h):""}
+    <div class="mh"><button class="ib" id="mPrev" aria-label="Previous month"><svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg></button><strong>${calM.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</strong><button class="ib" id="mNext" aria-label="Next month" ${canNext?'':'disabled style="opacity:.3"'}><svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="cal">${cells}</div><p class="hint">${h.lang?"Tap any past day to see or change its log.":"Tap any past day to mark it done or undo it."}</p>`;
+  if(h.lang)requestAnimationFrame(()=>drawCharts(h));
+}
+$('det').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='dClose')return $('dDet').close();
+  if(b.id==='dLogToday'){const h=state.habits.find(x=>x.id===detId);if(!h)return;if(h.lang)return openLog(h,key(today()),true);toggle(h,key(today()));render();return drawDet()}
+  {const h=state.habits.find(x=>x.id===detId);if(h&&b.id==='exEdit')return openExam(h);if(h&&b.id==='exLog')return openTest(h);if(h&&b.dataset.test)return openTest(h,b.dataset.test)}
+  if(b.dataset.sys){const h=state.habits.find(x=>x.id===detId);if(h&&h.ms.sys!==b.dataset.sys){h.ms={sys:b.dataset.sys,t:{},r:{}};persist();drawDet()}return}
+  if(b.id==='dEdit'){$('dDet').close();return openEd(state.habits.find(x=>x.id===detId))}
+  if(b.id==='mPrev'){calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);return drawDet()}
+  if(b.id==='mNext'){calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);return drawDet()}
+  if(b.dataset.day){const h=state.habits.find(x=>x.id===detId);if(h){if(h.lang)openLog(h,b.dataset.day,false);else{toggle(h,b.dataset.day);drawDet();render()}}}
+});
+$('dDet').addEventListener('click',e=>{if(e.target===$('dDet'))$('dDet').close()});
+$('det').addEventListener('change',e=>{const i=e.target;if(!i.dataset.ms)return;const h=state.habits.find(x=>x.id===detId);if(!h)return;
+  const o=h.ms[i.dataset.ms];if(i.value)o[i.dataset.l]=i.value;else delete o[i.dataset.l];persist();
+  const box=$('msBox');if(box){box.querySelector('p').innerHTML=msStatus(h);i.closest('.msr').classList.toggle('ok',!!h.ms.r[i.dataset.l])}plotLevels(h)});
+
+function openEd(h){
+  editing=h||null;
+  draft=h?{icon:h.icon,color:h.color,days:h.days.slice(),lang:!!h.lang,unit:h.unit||'words'}:{unit:'words',lang:false,icon:'star',color:COLORS[state.habits.length%COLORS.length],days:[0,1,2,3,4,5,6]};
+  $('edT').textContent=h?'Edit habit':'New habit';$('fName').value=h?h.name:'';$('fDesc').value=h?h.desc:'';
+  $('fKnown').value=h&&h.known||0;$('fU2').value=h&&h.unit2||'';$('fKnown2').value=h&&h.known2||0;$('fTarget2').value=h&&h.target2||'';$('fTarget').value=h&&h.target||'';$('fMin').value=h&&h.goalMin||60;$('fDelW').style.display=h?'flex':'none';drawPick();$('dEd').showModal();
+}
+function drawPick(){
+  $('fIco').innerHTML=Object.keys(ICONS).map(k=>`<button type="button" class="ip" data-i="${k}" aria-pressed="${draft.icon===k}" aria-label="Icon ${k}">${svg(k)}</button>`).join('');
+  $('fCol').innerHTML=COLORS.map(c=>`<button type="button" class="sw" style="--c:${c}" data-c="${c}" aria-pressed="${draft.color===c}" aria-label="Colour ${c}"></button>`).join('');
+  $('fLang').setAttribute('aria-pressed',draft.lang);$('fLangX').style.display=draft.lang?'block':'none';document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===draft.unit));$('fDays').innerHTML=DOW.map((l,i)=>`<button type="button" class="dw" data-d="${i}" aria-pressed="${draft.days.includes(i)}" aria-label="${DAYN[i]}">${l}</button>`).join('');
+}
+$('form').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='fLang'){draft.lang=!draft.lang;drawPick()}
+  else if(b.dataset.u){draft.unit=b.dataset.u;drawPick()}
+  else if(b.dataset.i){draft.icon=b.dataset.i;drawPick()}
+  else if(b.dataset.c){draft.color=b.dataset.c;drawPick()}
+  else if(b.dataset.d){const d=+b.dataset.d,i=draft.days.indexOf(d);if(i>=0){if(draft.days.length>1)draft.days.splice(i,1)}else draft.days.push(d);drawPick()}
+});
+$('fCancel').addEventListener('click',()=>$('dEd').close());
+$('dEd').addEventListener('click',e=>{if(e.target===$('dEd'))$('dEd').close()});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('fName').value.trim();if(!name)return $('fName').focus();
+  const v={name,desc:$('fDesc').value.trim(),icon:draft.icon,color:draft.color,days:draft.days.slice().sort(),lang:draft.lang,unit:draft.unit,known:Math.max(0,Math.round(+$('fKnown').value||0)),unit2:$('fU2').value.trim().toLowerCase(),known2:Math.max(0,Math.round(+$('fKnown2').value||0)),target2:Math.max(0,Math.round(+$('fTarget2').value||0)),target:Math.max(0,Math.round(+$('fTarget').value||0)),goalMin:Math.max(1,Math.round(+$('fMin').value||60))};
+  if(editing)Object.assign(editing,v);else state.habits.push(Object.assign({id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:key(today())},v));
+  $('dEd').close();persist();render();
+});
+$('fDel').addEventListener('click',()=>{
+  const h=editing,idx=state.habits.indexOf(h);if(idx<0)return;const snap=JSON.parse(JSON.stringify(state.log)),snapN=JSON.parse(JSON.stringify(state.notes));for(const k in state.notes){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
+  state.habits.splice(idx,1);for(const k in state.log){state.log[k]=state.log[k].filter(x=>x!==h.id);if(!state.log[k].length)delete state.log[k]}
+  $('dEd').close();persist();render();
+  $('tMsg').textContent=`Deleted “${h.name}”`;undoFn=()=>{state.habits.splice(idx,0,h);state.log=snap;state.notes=snapN;persist();render()};
+  $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),6000);
+});
+$('tBtn').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('show')});
+
+$('main').addEventListener('click',e=>{
+  const c=e.target.closest('[data-t]');if(c){const h=state.habits.find(x=>x.id===c.dataset.t);if(h){if(h.lang)openLog(h,key(today()),true);else{toggle(h,key(today()));render(h.id)}}return}
+  if(e.target.closest('[data-new]'))return openEd();
+  const o=e.target.closest('[data-open]');if(o)openDet(o.dataset.open);
+});
+$('add').addEventListener('click',()=>openEd());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+
+function note(h,k){return (state.notes[k]&&state.notes[k][h.id])||null}
+const nf=n=>Math.round(n).toLocaleString();
+const mins=n=>{const m=(n&&n.m)||{};return SK.reduce((a,x)=>a+(+m[x[0]]||0),0)};
+function todayChips(h,k){const n=note(h,k);if(!n)return '';const m=n.m||{};
+  return '<span class="sk">'+SK.filter(x=>(+m[x[0]]||0)>0||(!n.m&&(n.sk||[]).includes(x[0]))).map(x=>`<b style="--k:${x[2]}">${x[1]}${m[x[0]]?' '+(+m[x[0]])+'m':''}</b>`).join('')+(n.v?`<b style="--k:var(--c)">+${+n.v} ${esc(h.unit)}</b>`:'')+(n.v2&&h.unit2?`<b style="--k:var(--c)">+${+n.v2} ${esc(h.unit2)}</b>`:'')+'</span>'}
+function langTotals(h){const t={v:0,v2:0,r:0,w:0,l:0,s:0,wk:{r:0,w:0,l:0,s:0}};const wkStart=key(addDays(today(),-6));
+  for(const k in state.notes){const n=state.notes[k][h.id];if(!n)continue;t.v+=+n.v||0;t.v2+=+n.v2||0;const m=n.m||{};for(const x of SK){const v=+m[x[0]]||0;t[x[0]]+=v;if(k>=wkStart)t.wk[x[0]]+=v}}
+  t.known=(+h.known||0)+t.v;t.known2=(+h.known2||0)+t.v2;return t}
+function progressBar(h){if(!h.target)return '';const t=langTotals(h),p=Math.min(100,t.known/h.target*100);
+  let o=`<div class="pb"><div style="width:${p.toFixed(1)}%"></div></div><div class="pbl">${nf(t.known)} / ${nf(h.target)} ${esc(h.unit)}</div>`;
+  if(h.unit2&&h.target2){const p2=Math.min(100,t.known2/h.target2*100);o+=`<div class="pb"><div style="width:${p2.toFixed(1)}%;opacity:.6"></div></div><div class="pbl">${nf(t.known2)} / ${nf(h.target2)} ${esc(h.unit2)}</div>`}
+  return o}
+let logCtx=null;
+function openLog(h,k,fromCheck){
+  const n=note(h,k)||{m:{},v:0};
+  logCtx={h,k,t:n.t||'',goal:isDone(h,k),auto:!isDone(h,k),m:Object.assign({r:0,w:0,l:0,s:0},n.m||{}),v:+n.v||0};
+  const t=today(),d=fromKey(k),diff=Math.round((t-d)/864e5);
+  $('lT').textContent=h.name+' · '+(diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}));
+  $('lIco').innerHTML=svg(h.icon);$('lform').style.setProperty('--c',h.color);
+  $('lVocL').textContent='New '+h.unit+' learned';$('lV2W').style.display='none';$('lVocL2').textContent='New '+(h.unit2||'')+' learned';$('lVoc2').value=+n.v2||0;
+  $('lVoc').value=logCtx.v;$('lNote').value=logCtx.t;drawLog(true);$('dLog').showModal();
+}
+function drawLog(full){
+  const tot=SK.reduce((a,x)=>a+(+logCtx.m[x[0]]||0),0),g=Math.max(1,+logCtx.h.goalMin||60);
+  if(logCtx.auto)logCtx.goal=tot>=g;
+  $('lGoal').setAttribute('aria-pressed',logCtx.goal);
+  $('lGoalT').textContent=g<=1?'Practised today':`Hit my ${g} minutes`;
+  $('lTot').textContent=g<=1?`${tot} min`:`${tot} of ${g} min`;
+  if(full)$('lSk').innerHTML=SK.map(([id,n,c])=>`<div class="mrow" style="--k:${c}"><span>${n}</span><button type="button" data-mm="${id}" data-d="-15" aria-label="15 fewer minutes of ${n}">−</button><input type="number" inputmode="numeric" min="0" max="600" id="m_${id}" value="${+logCtx.m[id]||0}" aria-label="${n} minutes"><button type="button" data-mm="${id}" data-d="15" aria-label="15 more minutes of ${n}">+</button></div>`).join('');
+}
+$('lSk').addEventListener('input',e=>{const id=e.target.id&&e.target.id.slice(2);if(!id)return;logCtx.m[id]=Math.max(0,Math.min(600,Math.round(+e.target.value||0)));drawLog()});
+$('lform').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='lGoal'){logCtx.goal=!logCtx.goal;logCtx.auto=false;drawLog()}
+  else if(b.dataset.mm){const id=b.dataset.mm;logCtx.m[id]=Math.max(0,Math.min(600,(+logCtx.m[id]||0)+(+b.dataset.d)));$('m_'+id).value=logCtx.m[id];drawLog()}
+  else if(b.id==='lMinus')$('lVoc').value=Math.max(0,(+$('lVoc').value||0)-1);
+  else if(b.id==='lPlus')$('lVoc').value=Math.min(9999,(+$('lVoc').value||0)+1);
+  else if(b.id==='lMinus2')$('lVoc2').value=Math.max(0,(+$('lVoc2').value||0)-1);
+  else if(b.id==='lPlus2')$('lVoc2').value=Math.min(9999,(+$('lVoc2').value||0)+1);
+  else if(b.id==='lCancel')$('dLog').close();
+});
+$('dLog').addEventListener('click',e=>{if(e.target===$('dLog'))$('dLog').close()});
+$('lform').addEventListener('submit',e=>{
+  e.preventDefault();const{h,k}=logCtx;const v=Math.max(0,Math.min(9999,Math.round(+$('lVoc').value||0)));
+  const m={};for(const x of SK){const n=Math.round(+logCtx.m[x[0]]||0);if(n>0)m[x[0]]=n}
+  const sk=Object.keys(m),tx=$('lNote').value.trim().slice(0,200),v2=h.unit2?Math.max(0,Math.min(9999,Math.round(+$('lVoc2').value||0))):0;
+  if(sk.length||v||v2||tx){(state.notes[k]=state.notes[k]||{})[h.id]=Object.assign({m,sk,v},v2?{v2}:{},tx?{t:tx}:{})}else if(state.notes[k]){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
+  if(logCtx.goal!==isDone(h,k))toggle(h,k);else persist();
+  $('dLog').close();render(h.id);if($('dDet').open)drawDet();
+});
+function series(h){
+  const keys=Object.keys(state.notes).filter(k=>state.notes[k][h.id]).sort();if(!keys.length)return null;
+  const t=today();const out=[];let v=+h.known||0,v2=+h.known2||0;const c={r:0,w:0,l:0,s:0};
+  out.push({d:addDays(fromKey(keys[0]),-1),v,v2,r:0,w:0,l:0,s:0});
+  for(let d=fromKey(keys[0]);d<=t;d=addDays(d,1)){const n=note(h,key(d));if(n){v+=+n.v||0;v2+=+n.v2||0;const m=n.m||{};SK.forEach(x=>c[x[0]]+=+m[x[0]]||0)}out.push({d:new Date(d),v,v2,r:c.r,w:c.w,l:c.l,s:c.s})}
+  return out;
+}
+function paceLine(h,t){
+  if(!h.target)return `<p>Set a goal from the pencil button to see how you're tracking.</p>`;
+  const left=h.target-t.known;if(left<=0)return `<p>Goal reached. Time to set a bigger one.</p>`;
+  const u=esc(h.unit),fmtR=r=>r<10?r.toFixed(1):String(Math.round(r));
+  let out=`${nf(left)} ${u} to go.`;
+  const ex=h.exam&&h.exam.date?Math.round((fromKey(h.exam.date)-today())/864e5):0;
+  if(ex>0)out+=` To get there by your exam on ${fmtD(h.exam.date)}, you need about <strong>${fmtR(left/ex)} a day</strong>.`;
+  const keys=Object.keys(state.notes).filter(k=>state.notes[k][h.id]&&+state.notes[k][h.id].v>0).sort();
+  if(!keys.length)return `<p>${out} Log new ${u} to see your pace.</p>`;
+  const since=Math.round((today()-fromKey(keys[0]))/864e5)+1,win=Math.min(30,since);
+  const s=key(addDays(today(),-(win-1)));let sum=0;for(const k of keys)if(k>=s)sum+=+state.notes[k][h.id].v||0;
+  const per=sum/win;
+  if(since<7)return `<p>${out} You've logged ${since} day${since>1?'s':''} so far. After a week of logging, I'll estimate your finish date.</p>`;
+  if(!per)return `<p>${out} No new ${u} logged in the last ${win} days.</p>`;
+  const when=addDays(today(),Math.ceil(left/per)).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  return `<p>${out} At your pace over the last ${win} days (${fmtR(per)} a day), you'll get there around ${when}.</p>`;
+}
+function chartsHTML(h){
+  const t=langTotals(h),allMin=SK.reduce((a,x)=>a+t[x[0]],0),mx=Math.max(1,...SK.map(x=>t[x[0]]));
+  let o=`<div class="chartbox"><h3>${h.target?`Goal: ${nf(h.target)} ${esc(h.unit)}`:`${nf(t.known)} ${esc(h.unit)} known`}</h3>${h.target?`<div class="pb big"><div style="width:${Math.min(100,t.known/h.target*100).toFixed(1)}%"></div></div><div class="pbl"><strong>${nf(t.known)}</strong> known (${nf(+h.known||0)} to start + ${nf(t.v)} logged) · ${Math.floor(Math.min(100,t.known/h.target*100))}%</div>`:''}${h.unit2?`<div class="pbl" style="margin-top:10px"><strong>${esc(h.unit2[0].toUpperCase()+h.unit2.slice(1))}: ${nf(t.known2)}${h.target2?` of ${nf(h.target2)}`:''}</strong>${h.asOf2?` · as of ${fmtD(h.asOf2)}`:''}</div>${h.target2?`<div class="pb big"><div style="width:${Math.min(100,t.known2/h.target2*100).toFixed(1)}%;opacity:.6"></div></div>`:''}`:''}${paceLine(h,t)}${h.exam&&h.exam.need?`<p class="tiny">For your exam: ${esc(h.exam.need)}</p>`:''}</div>`;
+  o+=examHTML(h);
+  o+=`<div class="chartbox"><h3>Minutes by skill</h3><p>${nf(allMin)} min in total (${(allMin/60).toFixed(1)} hours)</p><div class="mb">${SK.map(x=>`<div style="--k:${x[2]}"><span>${x[1]}</span><i><b style="width:${(t[x[0]]/mx*100).toFixed(1)}%"></b></i><em>${nf(t[x[0]])} min</em><small>${nf(t.wk[x[0]])} this week</small></div>`).join('')}</div></div>`;
+  o+=sessionsHTML(h);
+  if(!series(h))return o+`<div class="chartbox"><h3>Your progress over time</h3><p>Log a study day (tap the check on the card) and your running totals will chart here.</p></div>`;
+  return o+`<div class="chartbox"><h3>${h.unit[0].toUpperCase()+h.unit.slice(1)} known over time</h3><p>Starting count plus everything you've logged${h.target?'; dashed line is your goal when it is in view':''}</p><div class="fig"><svg id="cV"></svg></div></div>
+  <div class="chartbox"><h3>Minutes per skill, running total</h3><p>All the minutes you've logged for each skill, added up</p><div class="fig"><svg id="cS"></svg></div><div class="lg">${SK.map(x=>`<span style="--k:${x[2]}">${x[1]}</span>`).join('')}</div></div>`;
+}
+function plot(el,data,lines,goal){
+  if(!el)return;const W=el.clientWidth,H=el.clientHeight;if(!W)return;
+  const L=44,R=10,T=10,B=22,n=data.length;
+  let max=Math.max(1,...data.flatMap(p=>lines.map(l=>p[l.f])));
+  const showGoal=goal&&goal<=max*1.6;if(showGoal)max=Math.max(max,goal);
+  const mn=lines.length===1?Math.min(...data.map(p=>p[lines[0].f])):0;
+  const lo=mn>0&&mn>max*0.5?Math.floor(mn*0.9/10)*10:0;
+  const step=Math.pow(10,Math.floor(Math.log10(Math.max(1,max-lo))));const top=Math.ceil(max/step)*step||1;
+  const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(top-lo||1));
+  const fmt=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  let g=[lo,(lo+top)/2,top].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${nf(v)}</text>`).join('');
+  g+=`<text x="${L}" y="${H-4}" font-size="11" fill="currentColor" fill-opacity=".6">${fmt(data[0].d)}</text><text x="${W-R}" y="${H-4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">Today</text>`;
+  if(showGoal)g+=`<line x1="${L}" x2="${W-R}" y1="${y(goal)}" y2="${y(goal)}" stroke="currentColor" stroke-dasharray="5 4" stroke-opacity=".55"/>`;
+  for(const l of lines){
+    const pts=data.map((p,i)=>x(i).toFixed(1)+','+y(p[l.f]).toFixed(1)).join(' ');
+    if(l.area)g+=`<polygon points="${x(0)},${y(lo)} ${pts} ${x(n-1)},${y(lo)}" fill="${l.c}" fill-opacity=".18"/>`;
+    g+=`<polyline points="${pts}" fill="none" stroke="${l.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    g+=`<circle cx="${x(n-1)}" cy="${y(data[n-1][l.f])}" r="3.5" fill="${l.c}"/>`;
+  }
+  el.style.color='var(--ink)';el.innerHTML=g;
+}
+function drawCharts(h){plotExam(h);const d=series(h);if(!d)return;plot($('cV'),d,[{f:'v',c:h.color,area:true}],+h.target||0);plot($('cS'),d,SK.map(x=>({f:x[0],c:x[2]})))}
+const chartRO=new ResizeObserver(()=>{if($('dDet').open&&detId){const h=state.habits.find(x=>x.id===detId);if(h&&h.lang)drawCharts(h)}});chartRO.observe($('det'));
+function migrate(){
+  if(state.mig>=5)return;let ch=false;
+  if((state.mig||0)<5){const cut='2026-12-04',sumTo=(h,f)=>{let n=0;for(const k in state.notes)if(k<=cut){const x=state.notes[k][h.id];if(x)n+=+x[f]||0}return n};
+    state.habits.forEach(h=>{if(!h.lang)return;
+      if(/korean/i.test(h.name)){h.known=Math.max(0,159-sumTo(h,'v'));ch=true}
+      if(/chinese|mandarin/i.test(h.name)){h.unit='words';h.target=500;h.known=Math.max(0,360-sumTo(h,'v'));h.unit2='characters';h.target2=1000;h.known2=Math.max(0,328-sumTo(h,'v2'));ch=true}})}
+  if((state.mig||0)<4){state.habits.forEach(h=>{if(h.lang&&/german/i.test(h.name)&&h.goalMin===60){h.goalMin=1;ch=true}})}
+  if((state.mig||0)<3){state.habits.forEach(h=>{if(h.lang&&/korean/i.test(h.name)){if(h.target===2000){h.target=1500;ch=true}if(h.exam&&!h.exam.need){h.exam.need=EXAMS.korean.need;ch=true}}})}
+  if((state.mig||0)<2){
+  if(state.habits.length&&!state.habits.some(h=>/german/i.test(h.name))){state.habits.push(norm({id:'g'+Date.now().toString(36),name:'German',desc:'',icon:'talk',color:'#2fbf71',days:[0,1,2,3,4,5,6],created:key(today()),lang:true}));ch=true}
+  }
+  state.mig=5;persist();if(ch){render();if($('dDet').open)drawDet()}
+}
+
+const SYS={TOPIK:['1','2','3','4','5','6'],HSK:['1','2','3','4','5','6'],CEFR:['A1','A2','B1','B2','C1','C2']};
+const sysFor=n=>/korean/i.test(n)?'TOPIK':/chinese|mandarin/i.test(n)?'HSK':'CEFR';
+const lvName=(h,l)=>h.ms.sys==='CEFR'?l:h.ms.sys+' '+l;
+const fmtD=k=>fromKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+function msStatus(h){
+  const L=SYS[h.ms.sys],r=h.ms.r||{},t=h.ms.t||{};let cur=-1;L.forEach((l,i)=>{if(r[l])cur=i});
+  const nxt=L[cur+1],tk=key(today());
+  let line=cur>=0?`You're at <strong>${esc(lvName(h,L[cur]))}</strong>.`:'No level reached yet.';
+  if(nxt){if(t[nxt]){const d=Math.round((fromKey(t[nxt])-today())/864e5);line+=d>=0?` Next: ${esc(lvName(h,nxt))} by ${fmtD(t[nxt])}, ${d} days left.`:` ${esc(lvName(h,nxt))} was planned for ${fmtD(t[nxt])}, ${-d} days ago.`}else line+=` Set a target date for ${esc(lvName(h,nxt))} below.`}
+  else line+=' Every level reached.';
+  return line;
+}
+function msHTML(h){
+  const L=SYS[h.ms.sys],r=h.ms.r||{},t=h.ms.t||{};
+  return `<div class="chartbox" id="msBox"><h3>Level milestones</h3><p>${msStatus(h)}</p>
+  <div class="msys">${Object.keys(SYS).map(s=>`<button type="button" class="dw" data-sys="${s}" aria-pressed="${h.ms.sys===s}">${s}</button>`).join('')}</div>
+  <div class="fig lv"><svg id="cL"></svg></div>
+  <div class="lg"><span style="--k:currentColor" class="dash">Plan (target dates)</span><span style="--k:var(--c)">Reached</span></div>
+  <div class="mst"><div class="msh"><span>Level</span><span>Target</span><span>Reached</span></div>${L.map(l=>`<div class="msr${r[l]?' ok':''}"><b>${esc(lvName(h,l))}</b><input type="date" data-ms="t" data-l="${l}" value="${t[l]||''}" aria-label="${esc(lvName(h,l))} target date"><input type="date" data-ms="r" data-l="${l}" value="${r[l]||''}" max="${key(today())}" aria-label="${esc(lvName(h,l))} reached date"></div>`).join('')}</div></div>`;
+}
+function plotLevels(h){
+  const el=$('cL');if(!el)return;const W=el.clientWidth,H=el.clientHeight;if(!W)return;
+  const L=SYS[h.ms.sys],r=h.ms.r||{},t=h.ms.t||{},tk=key(today());
+  const ks=[tk,...L.flatMap(l=>[t[l],r[l]]).filter(Boolean)].sort();
+  if(ks.length===1){el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="currentColor" fill-opacity=".6">Add target dates below to draw your plan</text>`;el.style.color='var(--ink)';return}
+  let a=fromKey(ks[0]),b=fromKey(ks[ks.length-1]);const span=Math.max(30,(b-a)/864e5);a=addDays(a,-Math.round(span*.05));b=addDays(b,Math.round(span*.05));
+  const PL=W<400?52:64,PR=12,PT=10,PB=22,x=d=>PL+(W-PL-PR)*((d-a)/(b-a)),y=i=>PT+(H-PT-PB)*(1-(i+1)/L.length);
+  let g=L.map((l,i)=>`<line x1="${PL}" x2="${W-PR}" y1="${y(i)}" y2="${y(i)}" stroke="currentColor" stroke-opacity=".1"/><text x="${PL-6}" y="${y(i)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".65">${esc(lvName(h,l))}</text>`).join('');
+  g+=`<line x1="${PL}" x2="${W-PR}" y1="${H-PB}" y2="${H-PB}" stroke="currentColor" stroke-opacity=".25"/>`;
+  const f=d=>d.toLocaleDateString(undefined,{month:'short',year:'2-digit'});
+  g+=`<text x="${PL}" y="${H-5}" font-size="11" fill="currentColor" fill-opacity=".6">${f(a)}</text><text x="${W-PR}" y="${H-5}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${f(b)}</text>`;
+  const tx=x(today());g+=`<line x1="${tx}" x2="${tx}" y1="${PT}" y2="${H-PB}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="2 3"/>`;
+  if(Math.abs(tx-PL)>40&&Math.abs(W-PR-tx)>40)g+=`<text x="${tx}" y="${H-5}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".8">Today</text>`;
+  const plan=L.map((l,i)=>t[l]?[x(fromKey(t[l])),y(i)]:null).filter(Boolean);
+  if(plan.length>1)g+=`<polyline points="${plan.map(p=>p.join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 5"/>`;
+  plan.forEach(p=>g+=`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--card2)" stroke="currentColor" stroke-opacity=".7" stroke-width="2"/>`);
+  const act=L.map((l,i)=>r[l]?{d:fromKey(r[l]),i}:null).filter(Boolean).sort((p,q)=>p.d-q.d);
+  if(act.length){let pts=[],lvl=-1;act.forEach(p=>{const X=x(p.d);if(lvl>=0)pts.push([X,y(lvl)]);lvl=Math.max(lvl,p.i);pts.push([X,y(lvl)])});pts.push([tx,y(lvl)]);
+    g+=`<polyline points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--c)" stroke-width="3" stroke-linejoin="round"/>`;
+    act.forEach(p=>g+=`<circle cx="${x(p.d)}" cy="${y(p.i)}" r="5.5" fill="var(--c)"/>`)}
+  el.style.color='var(--ink)';el.innerHTML=g;
+}
+function sessionsHTML(h){
+  const ks=Object.keys(state.notes).filter(k=>state.notes[k][h.id]).sort().reverse().slice(0,8);
+  if(!ks.length)return '';
+  return `<div class="chartbox"><h3>Recent sessions</h3><div class="sess">${ks.map(k=>{const n=state.notes[k][h.id],m=n.m||{};
+    const parts=SK.filter(x=>m[x[0]]).map(x=>`${x[1]} ${+m[x[0]]}m`);if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);
+    return `<button type="button" data-day="${k}"><span class="sd">${fromKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span><span class="sp">${parts.join(' · ')||'Logged'}</span>${n.t?`<span class="sn">${esc(n.t)}</span>`:''}</button>`}).join('')}</div></div>`;
+}
+
+const EXAMS={
+ korean:{name:'TOPIK I',sections:[{n:'Listening',max:100},{n:'Reading',max:100}],passTotal:80,passEach:0,need:'TOPIK I: about 800 words for Level 1, 1,500 to 2,000 for Level 2.'},
+ chinese:{name:'HSK 2',sections:[{n:'Listening',max:100},{n:'Reading',max:100},{n:'Writing',max:100}],passTotal:180,passEach:0,need:'HSK 2 (2026 syllabus) lists 500 words, about 371 characters.'},
+ german:{name:'Goethe-Zertifikat C1',sections:[{n:'Reading',max:100},{n:'Listening',max:100},{n:'Writing',max:100},{n:'Speaking',max:100}],passTotal:0,passEach:60}};
+const exFor=n=>{const k=/korean/i.test(n)?'korean':/chinese|mandarin/i.test(n)?'chinese':/german/i.test(n)?'german':null;return k?JSON.parse(JSON.stringify(EXAMS[k])):{name:'',sections:[{n:'Total',max:100}],passTotal:60,passEach:0}};
+const exMax=e=>e.sections.reduce((a,s)=>a+(+s.max||0),0);
+const exTot=(e,sc)=>e.sections.reduce((a,s)=>a+(+sc.s[s.n]||0),0);
+function verdict(e,sc){
+  const tot=exTot(e,sc),fails=e.passEach?e.sections.filter(s=>(+sc.s[s.n]||0)<e.passEach):[];
+  const totOk=!e.passTotal||tot>=e.passTotal,ok=totOk&&!fails.length;
+  let msg;
+  if(ok){const m=[];if(e.passTotal)m.push(`${tot-e.passTotal} points above the pass mark`);if(e.passEach){const w=e.sections.reduce((a,s)=>Math.min(a,(+sc.s[s.n]||0)-e.passEach),1e9);m.push(`weakest section ${w} above ${e.passEach}`)}msg='On track to pass: '+m.join(', ')+'.'}
+  else{const m=[];if(!totOk)m.push(`${e.passTotal-tot} points short of ${e.passTotal}`);if(fails.length)m.push(fails.map(s=>`${s.n} needs ${e.passEach-(+sc.s[s.n]||0)} more`).join(', '));msg='Not passing yet: '+m.join('; ')+'.'}
+  return{ok,msg,tot};
+}
+function examHTML(h){
+  const e=h.exam,sc=(e.scores||[]).slice().sort((a,b)=>a.d<b.d?-1:1),last=sc[sc.length-1];
+  let when='Add your exam date with Edit exam.';
+  if(e.date){const d=Math.round((fromKey(e.date)-today())/864e5);when=d>0?`Exam on ${fmtD(e.date)}, <strong>${d} days</strong> to go.`:d===0?'Exam is today. Good luck!':`Exam was on ${fmtD(e.date)}.`}
+  const rule=[e.passTotal?`${e.passTotal} of ${exMax(e)} total`:'',e.passEach?`${e.passEach} in every section`:''].filter(Boolean).join(' and ');
+  let o=`<div class="chartbox" id="exBox"><div class="exh"><div><h3>${esc(e.name||'Your exam')}</h3><p>${when}<br>To pass: ${esc(rule||'not set')}.${e.need?'<br>'+esc(e.need):''}</p></div><button type="button" class="ib sm" id="exEdit" aria-label="Edit exam"><svg viewBox="0 0 24 24" ${P}>${PEN}</svg></button></div>`;
+  if(!last){o+=`<p class="exv">Take a practice test and log it here. Your section scores against the pass mark are the clearest sign of whether you're ready.</p>`}
+  else{const v=verdict(e,last),first=sc[0],delta=v.tot-exTot(e,first);
+    o+=`<div class="exv ${v.ok?'ok':'no'}">${esc(v.msg)}</div>${/^TOPIK I$/i.test((e.name||'').trim())?`<p>That score would earn <strong>${v.tot>=140?'Level 2':v.tot>=80?'Level 1':'no level yet'}</strong> (Level 1 from 80, Level 2 from 140).</p>`:''}<p>Latest practice test, ${fmtD(last.d)}${last.src?' · '+esc(last.src):''}${sc.length>1?` · ${delta>=0?'+':''}${delta} points since your first test`:''}</p>`;
+    o+=`<div class="secs">${e.sections.map(s=>{const val=+last.s[s.n]||0,mx=+s.max||100,pm=e.passEach||(e.passTotal?e.passTotal/exMax(e)*mx:0),ok=!e.passEach||val>=e.passEach;
+      return `<div class="sec ${ok?'':'low'}"><span>${esc(s.n)}</span><i><b style="width:${Math.min(100,val/mx*100).toFixed(1)}%"></b>${pm?`<u style="left:${(pm/mx*100).toFixed(1)}%"></u>`:''}</i><em>${val}/${mx}</em></div>`}).join('')}</div>`;
+    if(e.passTotal)o+=`<div class="sec tot ${v.tot>=e.passTotal?'':'low'}"><span>Total</span><i><b style="width:${Math.min(100,v.tot/exMax(e)*100).toFixed(1)}%"></b><u style="left:${(e.passTotal/exMax(e)*100).toFixed(1)}%"></u></i><em>${v.tot}/${exMax(e)}</em></div>`;
+    o+=`<p class="tiny">The thin mark on each bar is the pass line${e.passTotal&&!e.passEach?' (your total is what counts; the section marks show an even split)':''}.</p>`;
+    if(sc.length>1)o+=`<div class="fig ex"><svg id="cE"></svg></div><div class="lg">${e.passTotal?'<span style="--k:var(--c)">Total</span>':e.sections.map((s,i)=>`<span style="--k:${SECC[i%4]}">${esc(s.n)}</span>`).join('')}<span class="dash" style="--k:currentColor">Pass mark</span></div>`;
+    o+=`<div class="sess">${sc.slice().reverse().slice(0,6).map(x=>`<button type="button" data-test="${esc(x.id)}"><span class="sd">${fmtD(x.d)} · ${exTot(e,x)}/${exMax(e)}</span><span class="sp">${e.sections.map(s=>esc(s.n)+' '+(+x.s[s.n]||0)).join(' · ')}</span>${x.src?`<span class="sn">${esc(x.src)}</span>`:''}</button>`).join('')}</div>`;
+  }
+  return o+`<button type="button" class="ghost wide" id="exLog">+ Log a practice test</button></div>`;
+}
+const SECC=['#4d8dff','#2fbf71','#f5b82e','#ef5da8'];
+function plotExam(h){
+  const el=$('cE');if(!el)return;const W=el.clientWidth,H=el.clientHeight;if(!W)return;
+  const e=h.exam,sc=e.scores.slice().sort((a,b)=>a.d<b.d?-1:1);
+  const useTot=!!e.passTotal,max=useTot?exMax(e):Math.max(...e.sections.map(s=>+s.max||100)),pass=useTot?e.passTotal:e.passEach;
+  const a=fromKey(sc[0].d),b=fromKey(sc[sc.length-1].d),span=Math.max(1,b-a);
+  const PL=36,PR=12,PT=10,PB=22,x=d=>PL+(W-PL-PR)*((fromKey(d)-a)/span),y=v=>PT+(H-PT-PB)*(1-v/max);
+  let g=[0,max/2,max].map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".1"/><text x="${PL-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${Math.round(v)}</text>`).join('');
+  g+=`<line x1="${PL}" x2="${W-PR}" y1="${y(pass)}" y2="${y(pass)}" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="6 5" stroke-width="1.5"/>`;
+  const f=k=>fromKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  g+=`<text x="${PL}" y="${H-5}" font-size="11" fill="currentColor" fill-opacity=".6">${f(sc[0].d)}</text><text x="${W-PR}" y="${H-5}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${f(sc[sc.length-1].d)}</text>`;
+  const lines=useTot?[{c:'var(--c)',v:s=>exTot(e,s)}]:e.sections.map((s,i)=>({c:SECC[i%4],v:x=>+x.s[s.n]||0}));
+  for(const l of lines){const pts=sc.map(s=>x(s.d).toFixed(1)+','+y(l.v(s)).toFixed(1));
+    g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${l.c}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(p=>{const[X,Y]=p.split(',');return `<circle cx="${X}" cy="${Y}" r="4" fill="${l.c}"/>`}).join('')}
+  el.style.color='var(--ink)';el.innerHTML=g;
+}
+let testCtx=null;
+function openTest(h,id){
+  const e=h.exam,ex=id?e.scores.find(s=>s.id===id):null;testCtx={h,id:ex?ex.id:null};
+  $('tTitle').textContent=(ex?'Edit':'Log')+' practice test';
+  $('tDate').value=ex?ex.d:key(today());$('tDate').max=key(today());$('tSrc').value=ex&&ex.src||'';
+  $('tSecs').innerHTML=e.sections.map((s,i)=>`<div class="mrow two2"><span>${esc(s.n)}</span><input type="number" inputmode="numeric" min="0" max="${+s.max||100}" id="ts_${i}" value="${ex?(+ex.s[s.n]||0):''}" placeholder="0" aria-label="${esc(s.n)} score"><em>/ ${+s.max||100}</em></div>`).join('');
+  $('tDelW').style.display=ex?'flex':'none';$('dTest').showModal();
+}
+$('tform').addEventListener('submit',ev=>{ev.preventDefault();const{h,id}=testCtx,e=h.exam;const s={};
+  e.sections.forEach((x,i)=>s[x.n]=Math.max(0,Math.min(+x.max||100,Math.round(+$('ts_'+i).value||0))));
+  const rec={id:id||'t'+Date.now().toString(36),d:$('tDate').value||key(today()),s,src:$('tSrc').value.trim().slice(0,120)};
+  e.scores=e.scores||[];const i=e.scores.findIndex(x=>x.id===rec.id);if(i>=0)e.scores[i]=rec;else e.scores.push(rec);
+  persist();$('dTest').close();drawDet()});
+$('tCancel').addEventListener('click',()=>$('dTest').close());
+$('tDel').addEventListener('click',()=>{const{h,id}=testCtx;h.exam.scores=h.exam.scores.filter(x=>x.id!==id);persist();$('dTest').close();drawDet()});
+$('dTest').addEventListener('click',e=>{if(e.target===$('dTest'))$('dTest').close()});
+let exDraft=null,exH=null;
+function openExam(h){exH=h;exDraft=JSON.parse(JSON.stringify(h.exam));
+  $('xName').value=exDraft.name;$('xDate').value=exDraft.date||'';$('xTot').value=exDraft.passTotal||'';$('xEach').value=exDraft.passEach||'';$('xNeed').value=exDraft.need||'';drawXS();$('dExam').showModal()}
+function drawXS(){$('xSecs').innerHTML=exDraft.sections.map((s,i)=>`<div class="xr"><input type="text" value="${esc(s.n)}" data-xi="${i}" data-xf="n" aria-label="Section name" maxlength="30"><input type="number" inputmode="numeric" value="${+s.max||100}" data-xi="${i}" data-xf="max" aria-label="Max points"><button type="button" class="ib sm" data-xdel="${i}" aria-label="Remove section">×</button></div>`).join('')}
+$('xSecs').addEventListener('input',e=>{const i=e.target.dataset.xi;if(i===undefined)return;const f=e.target.dataset.xf;exDraft.sections[i][f]=f==='max'?Math.max(1,+e.target.value||1):e.target.value});
+$('xSecs').addEventListener('click',e=>{const b=e.target.closest('[data-xdel]');if(b&&exDraft.sections.length>1){exDraft.sections.splice(+b.dataset.xdel,1);drawXS()}});
+$('xAdd').addEventListener('click',()=>{exDraft.sections.push({n:'Section '+(exDraft.sections.length+1),max:100});drawXS()});
+$('xReset').addEventListener('click',()=>{const d=exFor(exH.name);Object.assign(exDraft,{name:d.name,sections:d.sections,passTotal:d.passTotal,passEach:d.passEach,need:d.need||''});$('xNeed').value=d.need||'';$('xName').value=d.name;$('xTot').value=d.passTotal||'';$('xEach').value=d.passEach||'';drawXS()});
+$('xform').addEventListener('submit',ev=>{ev.preventDefault();
+  exDraft.sections=exDraft.sections.map(s=>({n:String(s.n).trim()||'Section',max:Math.max(1,Math.round(+s.max||100))}));
+  Object.assign(exDraft,{name:$('xName').value.trim(),date:$('xDate').value||'',passTotal:Math.max(0,Math.round(+$('xTot').value||0)),passEach:Math.max(0,Math.round(+$('xEach').value||0)),need:$('xNeed').value.trim()});
+  exH.exam=exDraft;persist();$('dExam').close();drawDet()});
+$('xCancel').addEventListener('click',()=>$('dExam').close());
+$('dExam').addEventListener('click',e=>{if(e.target===$('dExam'))$('dExam').close()});
+
+let countsDoc=null,loaded=false;
+function applyCounts(){
+  if(!loaded||!countsDoc||!countsDoc.stamp||state.cstamp===countsDoc.stamp||!Array.isArray(countsDoc.items))return;
+  for(const it of countsDoc.items){const h=state.habits.find(x=>x.lang&&new RegExp(String(it.lang||'').replace(/[^a-z]/gi,''),'i').test(x.name));if(!h||!(+it.total>=0))continue;
+    const asOf=/^\d{4}-\d{2}-\d{2}$/.test(it.asOf||'')?it.asOf:key(today());
+    if(it.kind==='characters'){h.unit2='characters';let n2=0;for(const k in state.notes){const x=state.notes[k][h.id];if(x)n2+=+x.v2||0}h.known2=Math.max(0,Math.round(+it.total)-n2);h.asOf2=asOf;if(+it.goal>0)h.target2=Math.round(+it.goal)}
+    else{let n=0;for(const k in state.notes)if(k<=asOf){const x=state.notes[k][h.id];if(x)n+=+x.v||0}h.known=Math.max(0,Math.round(+it.total)-n);if(+it.goal>0)h.target=Math.round(+it.goal)}}
+  state.cstamp=countsDoc.stamp;persist();render();if($('dDet').open)drawDet();
+}
+function seed(){if(state.habits.length)return migrate();const c=key(today());SEED.forEach(([name,desc,icon,color],i)=>state.habits.push(norm({id:'s'+i+Date.now().toString(36),name,desc,icon,color,days:[0,1,2,3,4,5,6],created:c})));state.mig=4;migrate();render()}
+function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},mig:x.mig||0,cstamp:x.cstamp||''}}
+
+state.habits.forEach(norm);render();
+
+(async()=>{
+  try{
+    if(!window.claude||!claude.use){seed();return}
+    const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user){seed();return}
+    const uid=await user.id();if(!uid){seed();return}
+    const ref=db.doc('data/users/'+uid+'/tracker');let first=true;
+    try{db.doc('admin/counts').onSnapshot(c=>{if(c.metadata.fromCache)return;countsDoc=c.exists?c.data():null;applyCounts()},()=>{})}catch(e){}
+    const timer=setTimeout(()=>setSync('Saved on this device. Your account can’t be reached yet.'),10000);
+    ref.onSnapshot(snap=>{
+      if(!snap.metadata.fromCache)clearTimeout(timer);
+      if(snap.metadata.hasPendingWrites)return;
+      const d=snap.exists?snap.data():null,has=d&&Array.isArray(d.habits);
+      if(has){const s=JSON.stringify(d);lastSaved=s;if(s!==JSON.stringify(state)){load(d);try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}render();if($('dDet').open)drawDet()}}
+      if(!snap.metadata.fromCache&&!has&&!state.habits.length){dbRef=ref;first=false;seed();loaded=true;applyCounts();return}
+      if(first){first=false;dbRef=ref;if(!has&&state.habits.length)persist();else setSync('Saved to your account')}
+      if(!snap.metadata.fromCache){migrate();loaded=true;applyCounts()}
+    },()=>{clearTimeout(timer);setSync('Saved on this device only');seed()});
+  }catch(e){seed()}
+})();
+}
+</script>
+</body>
+</html>
