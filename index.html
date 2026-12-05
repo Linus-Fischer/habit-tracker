@@ -179,6 +179,9 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
 .cal button.y2{color:#13161b}
 .chk.p[aria-pressed=true]{background:color-mix(in srgb,var(--c) 45%,#fff);color:#13161b}
 .rem{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:var(--mute);margin:0 0 12px;min-height:44px}.rem input{width:20px;height:20px;margin:0;padding:0;border:0;accent-color:#2fbf71}
+.bk{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;margin-bottom:12px;font-size:14px}
+.bk[hidden]{display:none}.bk button{min-height:40px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;padding:0 14px;flex:none}
+.filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -189,6 +192,7 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
     <div style="display:flex;gap:8px"><button class="ib" id="gear" aria-label="Settings and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="ib" id="add" aria-label="Add habit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   </div>
+  <div class="bk" id="bkBan" hidden><span id="bkTxt">Back up your habits</span><button type="button" id="bkNow">Save backup</button></div>
   <div id="main"></div>
   <div class="foot" id="sync">Saved on this device</div>
 </div>
@@ -198,10 +202,12 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
   <p class="lkE" id="lkE" role="alert"></p><button type="button" class="lkF" id="lkForgot">Forgot password?</button></div></div>
 <dialog id="dSet"><div class="sheet">
   <div class="sh"><h2>Settings</h2><button class="ib" id="sClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <label class="f">Backup</label><p class="tiny" style="margin-top:0">Your data is saved on this device. Copy a backup now and then and keep it somewhere safe, like Notes.</p>
-  <button type="button" class="ghost wide" id="sCopy">Copy backup</button>
+  <label class="f">Backup</label><p class="tiny" style="margin-top:0" id="sBkInfo">Your data is saved on this phone only. Save a backup file to iCloud Drive now and then: in the share sheet, pick "Save to Files".</p>
+  <button type="button" class="primary wide" id="sFile">Save backup file</button>
+  <button type="button" class="ghost wide" id="sCopy">Copy backup as text</button>
   <label class="f" for="sPaste">Restore from a backup</label><textarea id="sPaste" rows="3" placeholder="Paste a backup here"></textarea>
-  <button type="button" class="ghost wide" id="sRestore">Restore</button>
+  <button type="button" class="ghost wide" id="sRestore">Restore pasted backup</button>
+  <label class="ghost wide filebtn">Restore from a backup file<input type="file" id="sFileIn" accept=".json,application/json,text/plain"></label>
   <div id="sPw"><label class="f">Password</label><button type="button" class="ghost wide" id="sChange">Change password</button><button type="button" class="ghost wide" id="sLock">Lock now</button></div>
   <p class="lkE" id="sMsg" role="status"></p>
 </div></dialog>
@@ -745,12 +751,27 @@ if(STANDALONE){let saved='';try{saved=localStorage.getItem(PWK)||''}catch(e){}if
 $('gear').addEventListener('click',()=>{$('sMsg').textContent='';$('sPaste').value='';$('sPw').style.display=STANDALONE?'block':'none';$('dSet').showModal()});
 $('sClose').addEventListener('click',()=>$('dSet').close());
 $('dSet').addEventListener('click',e=>{if(e.target===$('dSet'))$('dSet').close()});
-$('sCopy').addEventListener('click',async()=>{const txt=JSON.stringify(state);try{await navigator.clipboard.writeText(txt);$('sMsg').textContent='Backup copied. Paste it into Notes to keep it.'}catch(e){$('sPaste').value=txt;$('sPaste').select();$('sMsg').textContent='Copying was blocked. The backup is in the box above: select it and copy.'}});
+$('sCopy').addEventListener('click',async()=>{const txt=JSON.stringify(state);try{await navigator.clipboard.writeText(txt);markBackup();$('sMsg').textContent='Backup copied. Paste it into Notes to keep it.'}catch(e){$('sPaste').value=txt;$('sPaste').select();$('sMsg').textContent='Copying was blocked. The backup is in the box above: select it and copy.'}});
+function restoreText(txt){try{const d=JSON.parse(String(txt).trim());if(!d||!Array.isArray(d.habits))throw 0;
+  const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';return true}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.';return false}}
+const BKK='habit-tracker-lastbackup';
+function markBackup(){try{localStorage.setItem(BKK,String(Date.now()))}catch(e){}bkBanner()}
+function bkBanner(){if(!STANDALONE){$('bkBan').hidden=true;return}let t=0;try{t=+localStorage.getItem(BKK)||0}catch(e){}
+  const days=t?Math.floor((Date.now()-t)/864e5):-1;const any=Object.keys(state.notes||{}).length+Object.keys(state.log||{}).length>0;
+  $('bkBan').hidden=!(any&&(days<0||days>=7));$('bkTxt').textContent=days<0?'Your habits aren’t backed up yet':'Last backup '+days+' days ago';
+  const el=$('sBkInfo');if(el)el.dataset.last=t?new Date(t).toLocaleDateString():'never'}
+async function saveBackupFile(){const txt=JSON.stringify(state,null,1),name='habits-backup-'+key(today())+'.json';
+  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Habits backup'});markBackup();$('sMsg').textContent='Backup saved.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();markBackup();$('sMsg').textContent='Backup downloaded.'}catch(e){$('sMsg').textContent='Saving a file isn’t possible here. Use Copy backup as text instead.'}}
+$('sFile').addEventListener('click',saveBackupFile);
+$('bkNow').addEventListener('click',saveBackupFile);
+$('sFileIn').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;restoreText(await f.text());e.target.value=''});
+bkBanner();
 $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').value.trim());if(!d||!Array.isArray(d.habits))throw 0;
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261205232536';
+const APP_VERSION='20261205232723';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
