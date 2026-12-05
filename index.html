@@ -178,6 +178,7 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
 .wk i.y2,.cal button.y2{background:color-mix(in srgb,var(--c) 45%,#fff)}
 .cal button.y2{color:#13161b}
 .chk.p[aria-pressed=true]{background:color-mix(in srgb,var(--c) 45%,#fff);color:#13161b}
+.rem{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:var(--mute);margin:0 0 12px;min-height:44px}.rem input{width:20px;height:20px;margin:0;padding:0;border:0;accent-color:#2fbf71}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -193,7 +194,7 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
 </div>
 
 <div id="lock" hidden><div class="lk"><img src="apple-touch-icon.png" alt="" width="72" height="72"><h2 id="lkT">Habits is locked</h2><p id="lkP">Enter your password</p>
-  <form id="lkF"><input type="password" id="lkI" autocomplete="current-password" aria-label="Password"><input type="password" id="lkI2" autocomplete="new-password" placeholder="Type it again" aria-label="Confirm password" hidden><button class="primary" type="submit" id="lkB">Unlock</button></form>
+  <form id="lkF"><input type="password" id="lkI" autocomplete="current-password" aria-label="Password"><input type="password" id="lkI2" autocomplete="new-password" placeholder="Type it again" aria-label="Confirm password" hidden><label class="rem"><input type="checkbox" id="lkR" checked> Remember me on this phone</label><button class="primary" type="submit" id="lkB">Unlock</button></form>
   <p class="lkE" id="lkE" role="alert"></p><button type="button" class="lkF" id="lkForgot">Forgot password?</button></div></div>
 <dialog id="dSet"><div class="sheet">
   <div class="sh"><h2>Settings</h2><button class="ib" id="sClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -725,7 +726,9 @@ state.habits.forEach(norm);render();
 document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'){if(i.value==='0'){i.dataset.z='1';i.value=''}if(!i.placeholder)i.placeholder='0'}});
 document.addEventListener('focusout',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'&&i.value===''&&i.dataset.z){i.value='0';delete i.dataset.z;i.dispatchEvent(new Event('input',{bubbles:true}))}});
 const STANDALONE=!(window.claude&&window.claude.use)&&!/claude|anthropic/i.test(location.hostname)&&location.protocol!=='about:'&&!/^(null|)$/.test(location.origin||'');
-const PWK='habit-tracker-pw';
+const PWK='habit-tracker-pw',REMK='habit-tracker-remember';
+const remembered=()=>{try{return localStorage.getItem(REMK)==='1'}catch(e){return false}};
+const setRemember=v=>{try{v?localStorage.setItem(REMK,'1'):localStorage.removeItem(REMK)}catch(e){}};
 async function hashPw(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('habits:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=0;for(const c of 'habits:'+p)h=(h*31+c.charCodeAt(0))|0;return 'x'+h}}
 let lockMode='unlock',hiddenAt=0;
 function showLock(mode){lockMode=mode;const set=mode==='set';$('lock').hidden=false;$('lkI').value='';$('lkI2').value='';$('lkI2').hidden=!set;$('lkE').textContent='';
@@ -733,12 +736,12 @@ function showLock(mode){lockMode=mode;const set=mode==='set';$('lock').hidden=fa
   $('lkB').textContent=set?'Save password':'Unlock';$('lkForgot').hidden=set;$('lkI').autocomplete=set?'new-password':'current-password';setTimeout(()=>$('lkI').focus(),60)}
 $('lkF').addEventListener('submit',async e=>{e.preventDefault();const p=$('lkI').value;
   if(lockMode==='set'){if(p.length<4){$('lkE').textContent='Use at least 4 characters.';return}if(p!==$('lkI2').value){$('lkE').textContent='The two entries don’t match.';return}
-    try{localStorage.setItem(PWK,await hashPw(p))}catch(err){}$('lock').hidden=true;return}
+    try{localStorage.setItem(PWK,await hashPw(p))}catch(err){}setRemember($('lkR').checked);$('lock').hidden=true;return}
   let saved='';try{saved=localStorage.getItem(PWK)||''}catch(err){}
-  if(saved&&saved===await hashPw(p)){$('lock').hidden=true}else{$('lkE').textContent='Wrong password. Try again.';$('lkI').select()}});
+  if(saved&&saved===await hashPw(p)){setRemember($('lkR').checked);$('lock').hidden=true}else{$('lkE').textContent='Wrong password. Try again.';$('lkI').select()}});
 $('lkForgot').addEventListener('click',()=>{$('lkE').textContent='The password only lives on this phone, so it can’t be recovered. Ask Claude in your project chat if you need help: resetting means clearing this app’s data in Safari settings, so keep a backup.'});
-if(STANDALONE){let saved='';try{saved=localStorage.getItem(PWK)||''}catch(e){}showLock(saved?'unlock':'set');
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60e3){let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}if(s2)showLock('unlock')}})}
+if(STANDALONE){let saved='';try{saved=localStorage.getItem(PWK)||''}catch(e){}if(!(saved&&remembered()))showLock(saved?'unlock':'set');
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60e3&&!remembered()){let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}if(s2)showLock('unlock')}})}
 $('gear').addEventListener('click',()=>{$('sMsg').textContent='';$('sPaste').value='';$('sPw').style.display=STANDALONE?'block':'none';$('dSet').showModal()});
 $('sClose').addEventListener('click',()=>$('dSet').close());
 $('dSet').addEventListener('click',e=>{if(e.target===$('dSet'))$('dSet').close()});
@@ -746,7 +749,11 @@ $('sCopy').addEventListener('click',async()=>{const txt=JSON.stringify(state);tr
 $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').value.trim());if(!d||!Array.isArray(d.habits))throw 0;
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
-$('sLock').addEventListener('click',()=>{$('dSet').close();let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
+$('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
+const APP_VERSION='20261205232536';
+async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
+  if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
+checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 async function loadCountsFile(){try{const r=await fetch('counts.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;countsDoc=await r.json();loaded=true;applyCounts()}catch(e){}}
 
 (async()=>{
