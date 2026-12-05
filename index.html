@@ -175,6 +175,9 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .lkE{color:#ff6b6b;font-size:14px;min-height:20px;margin:10px 0 0}
 .lkF{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:14px;min-height:44px}
 textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.wk i.y2,.cal button.y2{background:color-mix(in srgb,var(--c) 45%,#fff)}
+.cal button.y2{color:#13161b}
+.chk.p[aria-pressed=true]{background:color-mix(in srgb,var(--c) 45%,#fff);color:#13161b}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -201,6 +204,13 @@ textarea{width:100%;font:14px ui-monospace,monospace;padding:10px;border-radius:
   <div id="sPw"><label class="f">Password</label><button type="button" class="ghost wide" id="sChange">Change password</button><button type="button" class="ghost wide" id="sLock">Lock now</button></div>
   <p class="lkE" id="sMsg" role="status"></p>
 </div></dialog>
+<dialog id="dCnt"><form class="sheet" id="cform">
+  <div class="sh"><div class="ico" id="cIco"></div><h2 id="cT">Today</h2></div>
+  <label class="f" for="cN">How many times?</label>
+  <div class="step"><button type="button" id="cMinus" aria-label="One fewer">−</button><input id="cN" type="number" inputmode="numeric" min="1" max="20" value="1"><button type="button" id="cPlus" aria-label="One more">+</button></div>
+  <p class="tiny">2 or more turns the day a lighter bonus shade.</p>
+  <div class="acts"><button type="button" class="ghost danger" id="cDel">Not done</button><button type="submit" class="primary">Save</button></div>
+</form></dialog>
 <dialog id="dDet"><div class="sheet" id="det"></div></dialog>
 
 <dialog id="dEd"><form class="sheet" id="form">
@@ -316,6 +326,10 @@ async function flush(){
 }
 function setSync(t){syncMsg=t;$('sync').textContent=t}
 
+const cntOf=(h,k)=>(state.cnt&&state.cnt[k]&&+state.cnt[k][h.id])||1;
+function lvl(h,k){const d=isDone(h,k);if(h.lang){const n=note(h,k);if(n&&mins(n)>=90)return 2;return d?1:0}return d?(cntOf(h,k)>=2?2:1):0}
+const lvlCls=(h,k)=>['','y','y y2'][lvl(h,k)];
+function setCnt(h,k,n){state.cnt=state.cnt||{};if(n<=1){if(state.cnt[k]){delete state.cnt[k][h.id];if(!Object.keys(state.cnt[k]).length)delete state.cnt[k]}}else(state.cnt[k]=state.cnt[k]||{})[h.id]=n}
 function toggle(h,k){
   const a=(state.log[k]||[]).slice(),i=a.indexOf(h.id);
   if(i>=0)a.splice(i,1);else{a.push(h.id);if(k<h.created)h.created=k}
@@ -328,7 +342,7 @@ function gridHTML(h){
   for(let w=25;w>=0;w--){
     out+='<div class="wk">';
     for(let r=0;r<7;r++){const d=addDays(end,-w*7-(6-r)),k=key(d);
-      out+=d>t?'<i class="f"></i>':`<i class="${isDone(h,k)?'y':''}${k===key(t)?' t':''}"></i>`}
+      out+=d>t?'<i class="f"></i>':`<i class="${lvlCls(h,k)}${k===key(t)?' t':''}"></i>`}
     out+='</div>';
   }return out;
 }
@@ -342,7 +356,7 @@ function render(pop){
     return `<div class="card" style="--c:${h.color}" data-open="${h.id}">
       <div class="ch"><div class="ico">${svg(h.icon)}</div>
       <div><div class="nm">${esc(h.name)}</div><div class="ds">${h.desc?`<span>${esc(h.desc)}</span>`:''}${s.cur?`<span class="st">${s.cur} day streak</span>`:''}${off?'<span>Rest day</span>':''}${h.lang?todayChips(h,k):''}</div>${h.lang?progressBar(h):''}</div>
-      <button class="chk${pop===h.id?' pop':''}" data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':CHECK}</button></div>
+      <button class="chk${pop===h.id?' pop':''}${lvl(h,k)===2?' p':''}" data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':(!h.lang&&on&&cntOf(h,k)>1?`<span class="lt2">×${cntOf(h,k)}</span>`:CHECK)}</button></div>
       <div class="grid" aria-hidden="true">${gridHTML(h)}</div></div>`}).join('')+'</div>';
 }
 
@@ -351,12 +365,12 @@ function drawDet(){
   const h=state.habits.find(x=>x.id===detId);if(!h){if($('dDet').open)$('dDet').close();return}
   const s=streaks(h),t=today(),y=calM.getFullYear(),m=calM.getMonth(),n=new Date(y,m+1,0).getDate(),lead=calM.getDay();
   let cells=DOW.map(d=>`<div class="dn">${d}</div>`).join('')+'<div></div>'.repeat(lead);
-  for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=key(d);cells+=`<button data-day="${k}" class="${isDone(h,k)?'y':''}${k===key(t)?' t':''}" ${d>t?'disabled':''} aria-pressed="${isDone(h,k)}" aria-label="${d.toDateString()}">${i}</button>`}
+  for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=key(d);cells+=`<button data-day="${k}" class="${lvlCls(h,k)}${k===key(t)?' t':''}" ${d>t?'disabled':''} aria-pressed="${isDone(h,k)}" aria-label="${d.toDateString()}">${i}</button>`}
   const canNext=new Date(y,m+1,1)<=t;
   $('det').style.setProperty('--c',h.color);
   const tk=key(t),doneT=isDone(h,tk),nT=note(h,tk);
   $('det').innerHTML=`<div class="dtop"><button class="back" id="dClose" aria-label="Back to habits"><svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg>Back</button><h2>${esc(h.name)}</h2>
-    <button class="ib" id="dEdit" aria-label="Edit habit"><svg viewBox="0 0 24 24" ${P}>${PEN}</svg></button></div><div class="dbot"><button type="button" id="dLogToday">${h.lang?(nT||doneT?"Edit today's log":"Log today's minutes"):(doneT?"Done today ✓ (tap to undo)":"Mark today done")}</button></div>
+    <button class="ib" id="dEdit" aria-label="Edit habit"><svg viewBox="0 0 24 24" ${P}>${PEN}</svg></button></div><div class="dbot"><button type="button" id="dLogToday">${h.lang?(nT||doneT?"Edit today's log":"Log today's minutes"):(doneT?"Done today ✓ (tap to change)":"Mark today done")}</button></div>
     <div class="nums"><div><strong>${s.cur}</strong><span>Current streak</span></div><div><strong>${s.best}</strong><span>Best streak</span></div><div><strong>${total(h)}</strong><span>Days completed</span></div><div><strong>${rate(h,30)}%</strong><span>Last 30 days</span></div></div>${h.lang?chartsHTML(h):""}
     <div class="mh"><button class="ib" id="mPrev" aria-label="Previous month"><svg viewBox="0 0 24 24" ${P}><path d="M15 5l-7 7 7 7"/></svg></button><strong>${calM.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</strong><button class="ib" id="mNext" aria-label="Next month" ${canNext?'':'disabled style="opacity:.3"'}><svg viewBox="0 0 24 24" ${P}><path d="M9 5l7 7-7 7"/></svg></button></div>
     <div class="cal">${cells}</div><p class="hint">${h.lang?"Tap any past day to see or change its log.":"Tap any past day to mark it done or undo it."}</p>`;
@@ -365,13 +379,13 @@ function drawDet(){
 $('det').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='dClose')return $('dDet').close();
-  if(b.id==='dLogToday'){const h=state.habits.find(x=>x.id===detId);if(!h)return;if(h.lang)return openLog(h,key(today()),true);toggle(h,key(today()));render();return drawDet()}
+  if(b.id==='dLogToday'){const h=state.habits.find(x=>x.id===detId);if(!h)return;if(h.lang)return openLog(h,key(today()),true);if(isDone(h,key(today())))return openCnt(h,key(today()));toggle(h,key(today()));render();return drawDet()}
   {const h=state.habits.find(x=>x.id===detId);if(h&&b.id==='exEdit')return openExam(h);if(h&&b.id==='exLog')return openTest(h);if(h&&b.dataset.test)return openTest(h,b.dataset.test)}
   if(b.dataset.sys){const h=state.habits.find(x=>x.id===detId);if(h&&h.ms.sys!==b.dataset.sys){h.ms={sys:b.dataset.sys,t:{},r:{}};persist();drawDet()}return}
   if(b.id==='dEdit'){$('dDet').close();return openEd(state.habits.find(x=>x.id===detId))}
   if(b.id==='mPrev'){calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);return drawDet()}
   if(b.id==='mNext'){calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);return drawDet()}
-  if(b.dataset.day){const h=state.habits.find(x=>x.id===detId);if(h){if(h.lang)openLog(h,b.dataset.day,false);else{toggle(h,b.dataset.day);drawDet();render()}}}
+  if(b.dataset.day){const h=state.habits.find(x=>x.id===detId);if(h){if(h.lang)openLog(h,b.dataset.day,false);else if(isDone(h,b.dataset.day))openCnt(h,b.dataset.day);else{toggle(h,b.dataset.day);drawDet();render()}}}
 });
 $('dDet').addEventListener('click',e=>{if(e.target===$('dDet'))$('dDet').close()});
 $('det').addEventListener('change',e=>{const i=e.target;if(!i.dataset.ms)return;const h=state.habits.find(x=>x.id===detId);if(!h)return;
@@ -415,7 +429,7 @@ $('fDel').addEventListener('click',()=>{
 $('tBtn').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('show')});
 
 $('main').addEventListener('click',e=>{
-  const c=e.target.closest('[data-t]');if(c){const h=state.habits.find(x=>x.id===c.dataset.t);if(h){if(h.lang)openLog(h,key(today()),true);else{toggle(h,key(today()));render(h.id)}}return}
+  const c=e.target.closest('[data-t]');if(c){const h=state.habits.find(x=>x.id===c.dataset.t);if(h){if(h.lang)openLog(h,key(today()),true);else if(isDone(h,key(today())))openCnt(h,key(today()));else{toggle(h,key(today()));render(h.id)}}return}
   if(e.target.closest('[data-new]'))return openEd();
   const o=e.target.closest('[data-open]');if(o)openDet(o.dataset.open);
 });
@@ -434,6 +448,16 @@ function progressBar(h){if(!h.target)return '';const t=langTotals(h),p=Math.min(
   let o=`<div class="pb"><div style="width:${p.toFixed(1)}%"></div></div><div class="pbl">${nf(t.known)} / ${nf(h.target)} ${esc(h.unit)}</div>`;
   if(h.unit2&&h.target2){const p2=Math.min(100,t.known2/h.target2*100);o+=`<div class="pb"><div style="width:${p2.toFixed(1)}%;opacity:.6"></div></div><div class="pbl">${nf(t.known2)} / ${nf(h.target2)} ${esc(h.unit2)}</div>`}
   return o}
+let cntCtx=null;
+function openCnt(h,k){cntCtx={h,k};const d=fromKey(k),diff=Math.round((today()-d)/864e5);
+  $('cT').textContent=h.name+' · '+(diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}));
+  $('cIco').innerHTML=svg(h.icon);$('cform').style.setProperty('--c',h.color);$('cN').value=cntOf(h,k);$('dCnt').showModal()}
+$('cform').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='cMinus')$('cN').value=Math.max(1,(+$('cN').value||1)-1);
+  else if(b.id==='cPlus')$('cN').value=Math.min(20,(+$('cN').value||1)+1);
+  else if(b.id==='cDel'){const{h,k}=cntCtx;setCnt(h,k,1);if(isDone(h,k))toggle(h,k);else persist();$('dCnt').close();render();if($('dDet').open)drawDet()}});
+$('cform').addEventListener('submit',e=>{e.preventDefault();const{h,k}=cntCtx;const n=Math.max(1,Math.min(20,Math.round(+$('cN').value||1)));setCnt(h,k,n);if(!isDone(h,k))toggle(h,k);else persist();$('dCnt').close();render(h.id);if($('dDet').open)drawDet()});
+$('dCnt').addEventListener('click',e=>{if(e.target===$('dCnt'))$('dCnt').close()});
 let logCtx=null;
 function openLog(h,k,fromCheck){
   const n=note(h,k)||{m:{},v:0};
@@ -683,7 +707,7 @@ function applyCounts(){
   state.cstamp=countsDoc.stamp;persist();render();if($('dDet').open)drawDet();
 }
 function seed(){if(state.habits.length)return migrate();const c=key(today());SEED.forEach(([name,desc,icon,color],i)=>state.habits.push(norm({id:'s'+i+Date.now().toString(36),name,desc,icon,color,days:[0,1,2,3,4,5,6],created:c})));state.mig=4;migrate();render()}
-function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},mig:x.mig||0,cstamp:x.cstamp||''}}
+function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},cnt:x.cnt||{},mig:x.mig||0,cstamp:x.cstamp||''}}
 
 state.habits.forEach(norm);render();
 document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'){if(i.value==='0'){i.dataset.z='1';i.value=''}if(!i.placeholder)i.placeholder='0'}});
