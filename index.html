@@ -12,8 +12,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#141415">
 <title>Habit Tracker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* unslop pass (unslop by @heydamir, CC BY 4.0)
    Product: one person's daily tracker for exercise and three languages heading for TOPIK I, HSK 2 and Goethe C1
@@ -26,18 +24,18 @@
 --ink:light-dark(#171717,#ededed);--ink2:light-dark(#525252,#a1a1a6);--mute:light-dark(#737373,#85858b);
 --line:light-dark(rgba(23,23,23,.08),rgba(237,237,237,.08));--off:light-dark(#ececee,#26262a);
 --good:light-dark(#16a34a,#4cc38a);--bad:light-dark(#c2410c,#e8875b);--warn:light-dark(#a16207,#d9a441);
---ease:cubic-bezier(.22,1,.36,1);--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+--ease:cubic-bezier(.22,1,.36,1);--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;--mat:color-mix(in srgb,var(--bg) 72%,transparent);--spring:cubic-bezier(.2,.9,.3,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
-button{font:inherit;color:inherit;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease)}
-button:active{transform:scale(.97)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),transform .3s var(--spring)}
+button:active{transform:scale(.97);transition-duration:60ms}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ink2);outline-offset:2px}
-h1,h2,h3{font-family:inherit;font-weight:500;margin:0;line-height:1.15}
+h1,h2,h3{font-family:inherit;font-weight:600;margin:0;line-height:1.15;letter-spacing:-.01em}
 svg{stroke-width:1.5}
 .app{max-width:600px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 16px}
-.bar h1{font-size:24px}
+.bar h1{font-size:28px;line-height:1.1;letter-spacing:-.02em}
 .bar p{margin:4px 0 0;color:var(--mute);font:400 13px/16px var(--mono)}
 .bar .ib{width:40px;height:40px}
 .ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink2);display:grid;place-items:center;flex:none}
@@ -45,7 +43,7 @@ svg{stroke-width:1.5}
 .list{display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer}
 .ch{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
-.ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--ink2);flex:none;font:500 18px/1 "Instrument Sans","Apple SD Gothic Neo","PingFang SC","Noto Sans KR","Noto Sans SC",sans-serif}
+.ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--ink2);flex:none;font:500 18px/1 var(--sans),"Apple SD Gothic Neo","PingFang SC","Noto Sans KR","Noto Sans SC",sans-serif}
 .ico svg{width:18px;height:18px}
 .ico .gl{color:var(--ink)}
 .nm{font-weight:500;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
@@ -56,7 +54,7 @@ svg{stroke-width:1.5}
 .chk svg{width:20px;height:20px}
 .chk[aria-pressed=true]{background:var(--c);border-color:transparent;color:#141415}
 .chk.p[aria-pressed=true]{background:color-mix(in srgb,var(--c) 45%,#fff);color:#141415}
-.chk .lt2{font:500 13px "Instrument Sans",sans-serif;color:var(--ink)}
+.chk .lt2{font:500 13px var(--sans),sans-serif;color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:2px;margin-top:16px;width:100%}
 .wk{display:grid;grid-template-rows:repeat(7,auto);gap:2px}
 .wk i{display:block;width:100%;aspect-ratio:1;border-radius:2px;background:var(--off)}
@@ -78,14 +76,14 @@ dialog#dDet{margin:0;height:100%;max-height:none;background:var(--bg)}
 .back{min-height:40px;padding:0 12px 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:500;display:flex;align-items:center;gap:4px;flex:none}
 .back svg{width:18px;height:18px}
 .dbot{margin:16px 0}
-.dbot button{display:block;width:100%;min-height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:500 15px "Instrument Sans",sans-serif}
-dialog::backdrop{background:rgba(0,0,0,.55)}
+.dbot button{display:block;width:100%;min-height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:500 15px var(--sans),sans-serif}
+dialog::backdrop{background:transparent}
 .sheet{background:var(--card);border-radius:20px 20px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));max-width:600px;margin:0 auto;border:1px solid var(--line);border-bottom:0}
 .sh{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 .sh h2{font-size:20px;flex:1;overflow-wrap:anywhere}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
 .nums div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.nums strong{display:block;font:500 28px/1.1 "Instrument Sans",sans-serif}
+.nums strong{display:block;font:500 28px/1.1 var(--sans),sans-serif}
 .nums span{font-size:13px;color:var(--mute)}
 .mh{display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px}
 .mh strong{font-weight:500;font-size:15px}
@@ -99,7 +97,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
 .acts{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.acts>*{flex:1}
 label.f{display:block;font-weight:500;font-size:14px;color:var(--ink2);margin:16px 0 8px}
-.sheet input[type=text],.sheet input[type=number],.sheet input[type=password],#ghRepo,.sheet .din{width:100%;font:16px "Instrument Sans",sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink);min-height:48px}
+.sheet input[type=text],.sheet input[type=number],.sheet input[type=password],#ghRepo,.sheet .din{width:100%;font:16px var(--sans),sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink);min-height:48px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .dw{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card2);font-weight:500;color:var(--ink2)}
 .dw[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:transparent}
@@ -108,8 +106,8 @@ label.f{display:block;font-weight:500;font-size:14px;color:var(--ink2);margin:16
 .ip{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink2);display:grid;place-items:center}
 .ip svg{width:18px;height:18px}
 .ip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 4px 4px 16px;display:none;align-items:center;gap:12px;z-index:9;max-width:calc(100% - 32px);font-size:14px}
-.toast.show{display:flex}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,16px) scale(.96);opacity:0;pointer-events:none;transition:transform .45s var(--spring),opacity .25s ease;background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 4px 4px 16px;display:flex;align-items:center;gap:12px;z-index:9;max-width:calc(100% - 32px);font-size:14px}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast button{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--bg);font-weight:600;padding:0 12px;text-decoration:underline}
 .sk{font:400 12px/16px var(--mono);color:var(--mute)}
 .goal{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-weight:500;display:flex;align-items:center;gap:12px;padding:0 12px;text-align:start;color:var(--ink)}
@@ -177,8 +175,41 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 .bk[hidden]{display:none}.bk.warn{color:var(--ink)}.bk.warn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none;margin-right:-4px}
 .bk button{min-height:36px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:500;padding:0 12px;flex:none}
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
 #det:focus{outline:none}
+/* Apple design pass: system type, materials, sheets, springs (motion is driven by JS springs below) */
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+body{font-optical-sizing:auto}
+.foot,.sk,.bar p{letter-spacing:.01em}
+.nums strong{letter-spacing:-.02em;font-weight:600}
+.app{padding-top:0}
+.bar{position:sticky;top:0;z-index:5;margin:0 -16px 4px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:var(--mat);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 1px 0 transparent;transition:box-shadow .2s ease}
+.bar.edge,.dtop.edge{box-shadow:0 1px 0 var(--line)}
+.dtop{background:var(--mat);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:0;margin:0 -16px 4px;padding-left:16px;padding-right:16px;transition:box-shadow .2s ease}
+.toast{background:color-mix(in srgb,#2a2a2d 88%,transparent);color:#f5f5f7;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast button{color:#f5f5f7}
+/* sheets: the dialog is the scrim, the sheet rides on a spring */
+dialog.sd[open]{position:fixed;inset:0;width:100%;height:100%;max-height:none;margin:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,calc(.45 * var(--p,0)));overflow:hidden}
+dialog.sd .sheet{width:100%;max-height:calc(100% - env(safe-area-inset-top) - 12px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:8px;transform:translate3d(0,100%,0);box-shadow:0 -8px 32px rgba(0,0,0,.18);will-change:transform}
+.grab{display:block;width:100%;height:20px;margin:0 0 8px;position:relative;touch-action:none}
+.grab::after{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--ink);opacity:.18}
+/* detail screen pushes in from the right */
+dialog#dDet{transform:translate3d(100%,0,0);box-shadow:-12px 0 32px rgba(0,0,0,.25);will-change:transform}
+dialog#dDet::backdrop{background:rgba(0,0,0,calc(.3 * var(--p,0)))}
+.chk{will-change:transform}
+@media (prefers-reduced-motion:reduce){
+  button,.toast{transition:background-color .15s,color .15s,border-color .15s,opacity .2s!important}
+  button:active{transform:none}
+  .toast,.toast.show{transform:translate(-50%,0)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .bar,.dtop{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .toast{background:#2a2a2d;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-contrast:more){
+  :root{--line:light-dark(rgba(23,23,23,.35),rgba(237,237,237,.35));--mute:var(--ink2)}
+  .bar,.dtop{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 1px 0 var(--line)}
+}
 </style>
 </head>
 <body>
@@ -373,9 +404,10 @@ function render(pop){
       <div><div class="nm">${esc(h.name)}</div><div class="ds">${h.desc?`<span>${esc(h.desc)}</span>`:''}${s.cur?`<span class="st">${s.cur} day streak</span>`:''}${off?'<span>Rest day</span>':''}${!h.lang&&actsOf(h,k).length?'<span class="sk">'+actsOf(h,k).map(esc).join(' · ')+'</span>':''}${h.lang?todayChips(h,k):''}</div>${h.lang?progressBar(h):''}</div>
       <button class="chk${pop===h.id?' pop':''}${lvl(h,k)===2?' p':''}" data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':(!h.lang&&on&&cntOf(h,k)>1&&!actsOf(h,k).length?`<span class="lt2">×${cntOf(h,k)}</span>`:CHECK)}</button></div>
       <div class="grid" aria-hidden="true">${gridHTML(h)}</div></div>`}).join('')+'</div>';
+  if(pop)popChk(pop);
 }
 
-function openDet(id){detId=id;const t=today();calM=new Date(t.getFullYear(),t.getMonth(),1);drawDet();if(!$('dDet').open)$('dDet').showModal()}
+function openDet(id){detId=id;const t=today();calM=new Date(t.getFullYear(),t.getMonth(),1);drawDet();$('dDet').showModal()}
 function drawDet(){
   const h=state.habits.find(x=>x.id===detId);if(!h){if($('dDet').open)$('dDet').close();return}
   const s=streaks(h),t=today(),y=calM.getFullYear(),m=calM.getMonth(),n=new Date(y,m+1,0).getDate(),lead=calM.getDay();
@@ -818,12 +850,104 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261206074511';
+const APP_VERSION='20261206081827';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 async function loadCountsFile(){try{const r=await fetch('counts.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;countsDoc=await r.json();loaded=true;applyCounts()}catch(e){}}
 
+/* ---- Motion: Apple-style springs (damping ratio + response), sheets, push screen, haptics ---- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+function springTo(o,target,opt,apply,done){
+  // o holds the live (presentation) value x and velocity v, so any new target starts from where things are now
+  cancelAnimationFrame(o.raf);o.t=target;if(opt.v!==undefined)o.v=opt.v;
+  const damping=opt.damping??1,response=opt.response??.35,eps=opt.eps??.4;
+  const k=(2*Math.PI/response)**2,c=4*Math.PI*damping/response;let last=0;
+  const step=now=>{const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
+    const n=Math.ceil(dt/.004),h=dt/n;
+    for(let i=0;i<n;i++){o.v+=(-k*(o.x-o.t)-c*o.v)*h;o.x+=o.v*h}
+    if(Math.abs(o.x-o.t)<eps&&Math.abs(o.v)<eps*20){o.x=o.t;o.v=0;o.raf=0;apply(o.x);if(done)done();return}
+    apply(o.x);o.raf=requestAnimationFrame(step)};
+  o.raf=requestAnimationFrame(step);
+}
+const project=(v,d=.998)=>v/1000*d/(1-d);
+const rubber=(over,dim,c=.55)=>over*dim*c/(dim+c*Math.abs(over));
+function velocity(hist){const now=hist[hist.length-1];if(!now)return 0;let i=hist.length-1;while(i>0&&now.t-hist[i-1].t<100)i--;const a=hist[i];return now.t>a.t?(now.p-a.p)/(now.t-a.t)*1000:0}
+// Haptic tick: Vibration API where it exists; on iPhone (iOS 18+) a hidden switch toggle gives the system tick
+const hapEl=(()=>{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-99px;width:1px;height:1px;overflow:hidden;opacity:0';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l})();
+function haptic(){try{if(navigator.vibrate)navigator.vibrate(8);else hapEl.click()}catch(e){}}
+function popChk(id){const b=document.querySelector(`.chk[data-t="${id}"]`);if(!b||RM.matches)return;
+  if(b.getAttribute('aria-pressed')==='true')haptic();
+  const o={x:.86,v:0};springTo(o,1,{damping:.6,response:.4,eps:.002},x=>b.style.transform=`scale(${x})`,()=>b.style.transform='')}
+document.addEventListener('touchstart',()=>{},{passive:true}); // lets iOS show :active the instant a finger lands
+
+// Sheets: slide up from the bottom, drag down to dismiss (with momentum), tap the dim area to close
+function makeSheet(d){
+  const sh=d.querySelector('.sheet');if(!sh)return;d.classList.add('sd');
+  const g=document.createElement('div');g.className='grab';g.setAttribute('aria-hidden','true');sh.prepend(g);
+  const o={x:0,v:0,raf:0};let H=1,closing=false;
+  const apply=x=>{sh.style.transform=`translate3d(0,${x}px,0)`;d.style.setProperty('--p',Math.max(0,Math.min(1,1-x/H)))};
+  const nShow=d.showModal.bind(d),nClose=d.close.bind(d);
+  d.showModal=()=>{
+    if(d.open&&!closing)return;
+    if(!d.open){nShow();sh.scrollTop=0;H=sh.offsetHeight||600;o.x=H;o.v=0;apply(H)}
+    closing=false;
+    if(RM.matches){apply(0);o.x=0;d.animate([{opacity:0},{opacity:1}],{duration:200});return}
+    springTo(o,0,{damping:1,response:.38},apply);
+  };
+  d.close=v=>{if(!d.open||closing)return;closing=true;H=sh.offsetHeight||H;
+    const fin=()=>{if(!closing)return;closing=false;nClose(v);o.x=H;apply(H)};
+    if(RM.matches){const a=d.animate([{opacity:1},{opacity:0}],{duration:180});a.onfinish=fin;return}
+    springTo(o,H,{damping:1,response:.3},apply,fin)};
+  d.addEventListener('cancel',e=>{e.preventDefault();d.close()});
+  d.addEventListener('click',e=>{if(e.target===d)d.close()});
+  // drag to dismiss: grab the handle anywhere, or the sheet itself once it's scrolled to the top
+  let tr=null;
+  sh.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;const t=e.touches[0];
+    tr={y0:t.clientY,x0:t.clientX,on:false,grab:!!e.target.closest('.grab,.sh,h2'),base:0,hist:[]};
+    if(o.raf){cancelAnimationFrame(o.raf);o.raf=0;closing=false;tr.on=true;tr.base=o.x;tr.y0=t.clientY}},{passive:true});
+  sh.addEventListener('touchmove',e=>{if(!tr)return;const t=e.touches[0],dy=t.clientY-tr.y0,dx=t.clientX-tr.x0;
+    if(!tr.on){if(Math.abs(dy)<10&&Math.abs(dx)<10)return;
+      if(dy>0&&Math.abs(dy)>Math.abs(dx)&&(tr.grab||sh.scrollTop<=0)){tr.on=true;tr.y0=t.clientY;tr.base=o.x;H=sh.offsetHeight||H;const a=document.activeElement;if(a&&a.blur&&sh.contains(a))a.blur()}else{tr=null;return}}
+    e.preventDefault();let y=tr.base+(t.clientY-tr.y0);if(y<0)y=-rubber(-y,H);o.x=y;apply(y);
+    tr.hist.push({p:y,t:e.timeStamp});if(tr.hist.length>8)tr.hist.shift()},{passive:false});
+  const end=()=>{if(!tr)return;const was=tr;tr=null;if(!was.on)return;
+    const v=velocity(was.hist),proj=o.x+project(v);o.v=v;
+    if(proj>H*.5&&o.x>0){closing=false;d.close()}else springTo(o,0,{damping:.8,response:.3,v},apply)};
+  sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end);
+}
+['dSet','dCnt','dEd','dLog','dTest','dExam'].forEach(id=>makeSheet($(id)));
+
+// Detail screen: pushes in from the right, goes back to the right; swipe from the left edge to go back
+(function(){
+  const d=$('dDet'),o={x:0,v:0,raf:0};let W=innerWidth,closing=false;
+  const apply=x=>{d.style.transform=`translate3d(${x}px,0,0)`;d.style.setProperty('--p',Math.max(0,Math.min(1,1-x/W)))};
+  const nShow=d.showModal.bind(d),nClose=d.close.bind(d);
+  d.showModal=()=>{if(d.open&&!closing)return;W=innerWidth;
+    if(!d.open){nShow();d.scrollTop=0;o.x=W;o.v=0;apply(W)}
+    closing=false;
+    if(RM.matches){o.x=0;apply(0);d.animate([{opacity:0},{opacity:1}],{duration:200});return}
+    springTo(o,0,{damping:1,response:.4},apply)};
+  d.close=v=>{if(!d.open||closing)return;closing=true;W=innerWidth;
+    const fin=()=>{if(!closing)return;closing=false;nClose(v);apply(W)};
+    if(RM.matches){const a=d.animate([{opacity:1},{opacity:0}],{duration:180});a.onfinish=fin;return}
+    springTo(o,W,{damping:1,response:.35},apply,fin)};
+  d.addEventListener('cancel',e=>{e.preventDefault();d.close()});
+  d.addEventListener('scroll',()=>{const t=d.querySelector('.dtop');if(t)t.classList.toggle('edge',d.scrollTop>4)},{passive:true});
+  d._isClosing=()=>closing;
+  let tr=null;
+  d.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;const t=e.touches[0];
+    if(o.raf){cancelAnimationFrame(o.raf);o.raf=0;closing=false;tr={x0:t.clientX,y0:t.clientY,on:true,base:o.x,hist:[]};return}
+    tr=t.clientX<28?{x0:t.clientX,y0:t.clientY,on:false,base:0,hist:[]}:null},{passive:true});
+  d.addEventListener('touchmove',e=>{if(!tr)return;const t=e.touches[0],dx=t.clientX-tr.x0,dy=t.clientY-tr.y0;
+    if(!tr.on){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(dx>0&&dx>Math.abs(dy)){tr.on=true;tr.x0=t.clientX;tr.base=o.x}else{tr=null;return}}
+    e.preventDefault();let x=tr.base+(t.clientX-tr.x0);if(x<0)x=-rubber(-x,W);o.x=x;apply(x);
+    tr.hist.push({p:x,t:e.timeStamp});if(tr.hist.length>8)tr.hist.shift()},{passive:false});
+  const end=()=>{if(!tr)return;const was=tr;tr=null;if(!was.on)return;const v=velocity(was.hist);o.v=v;
+    if(o.x+project(v)>W*.5){d.close()}else springTo(o,0,{damping:.8,response:.3,v},apply)};
+  d.addEventListener('touchend',end);d.addEventListener('touchcancel',end);
+})();
+addEventListener('scroll',()=>document.querySelector('.bar').classList.toggle('edge',scrollY>4),{passive:true});
 (async()=>{
   try{
     if(STANDALONE||!window.claude||!claude.use){seed();loaded=true;if(STANDALONE)loadCountsFile();return}
