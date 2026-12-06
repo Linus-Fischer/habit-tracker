@@ -60,6 +60,8 @@ svg{stroke-width:1.5}
 .wk i{display:block;width:100%;aspect-ratio:1;border-radius:2px;background:var(--off)}
 .wk i.y{background:var(--c)}
 .wk i.y2{background:color-mix(in srgb,var(--c) 45%,#fff)}
+.wk i.y.yp,.cal button.y.yp,.chk.part{background:color-mix(in srgb,var(--c) var(--m,45%),#fff);color:#141415;border-color:transparent}
+.chk.part .lt2{color:#141415}
 .wk i.f{visibility:hidden}
 .wk i.t{box-shadow:inset 0 0 0 1px var(--ink)}
 .empty{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 24px;text-align:center}
@@ -373,8 +375,11 @@ async function flush(){
 function setSync(t){syncMsg=t;$('sync').textContent=t}
 
 const cntOf=(h,k)=>(state.cnt&&state.cnt[k]&&+state.cnt[k][h.id])||1;
-function lvl(h,k){const d=isDone(h,k);if(h.lang){const n=note(h,k);if(n&&mins(n)>=90)return 2;return d?1:0}return d?(cntOf(h,k)>=2?2:1):0}
-const lvlCls=(h,k)=>['','y','y y2'][lvl(h,k)];
+function lvl(h,k){const d=isDone(h,k);if(h.lang)return d?1:(mins(note(h,k))>0?3:0);return d?(cntOf(h,k)>=2?2:1):0}
+// language days: any logged time shows a pastel shade that turns solid as the day's minutes approach the goal (60)
+const partPct=(h,k)=>Math.round(30+60*Math.min(1,mins(note(h,k))/(h.goalMin||60)));
+const lvlCls=(h,k)=>['','y','y y2','y yp'][lvl(h,k)];
+const lvlSty=(h,k)=>lvl(h,k)===3?` style="--m:${partPct(h,k)}%"`:'';
 function setCnt(h,k,n){state.cnt=state.cnt||{};if(n<=1){if(state.cnt[k]){delete state.cnt[k][h.id];if(!Object.keys(state.cnt[k]).length)delete state.cnt[k]}}else(state.cnt[k]=state.cnt[k]||{})[h.id]=n}
 function toggle(h,k){
   const a=(state.log[k]||[]).slice(),i=a.indexOf(h.id);
@@ -388,7 +393,7 @@ function gridHTML(h){
   for(let w=25;w>=0;w--){
     out+='<div class="wk">';
     for(let r=0;r<7;r++){const d=addDays(end,-w*7-(6-r)),k=key(d);
-      out+=d>t?'<i class="f"></i>':`<i class="${lvlCls(h,k)}${k===key(t)?' t':''}"></i>`}
+      out+=d>t?'<i class="f"></i>':`<i class="${lvlCls(h,k)}${k===key(t)?' t':''}"${lvlSty(h,k)}></i>`}
     out+='</div>';
   }return out;
 }
@@ -402,7 +407,7 @@ function render(pop){
     return `<div class="card" style="--c:${h.color}" data-open="${h.id}">
       <div class="ch"><div class="ico">${mark(h)}</div>
       <div><div class="nm">${esc(h.name)}</div><div class="ds">${h.desc?`<span>${esc(h.desc)}</span>`:''}${s.cur?`<span class="st">${s.cur} day streak</span>`:''}${off?'<span>Rest day</span>':''}${!h.lang&&actsOf(h,k).length?'<span class="sk">'+actsOf(h,k).map(esc).join(' · ')+'</span>':''}${h.lang?todayChips(h,k):''}</div>${h.lang?progressBar(h):''}</div>
-      <button class="chk${pop===h.id?' pop':''}${lvl(h,k)===2?' p':''}" data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':(!h.lang&&on&&cntOf(h,k)>1&&!actsOf(h,k).length?`<span class="lt2">×${cntOf(h,k)}</span>`:CHECK)}</button></div>
+      <button class="chk${pop===h.id?' pop':''}${lvl(h,k)===2?' p':''}${lvl(h,k)===3?' part':''}"${lvlSty(h,k)} data-t="${h.id}" aria-pressed="${on}" aria-label="${h.lang?'Log minutes':on?'Undo':'Done'}: ${esc(h.name)}">${h.lang&&!on?'<span class="lt2">Log</span>':(!h.lang&&on&&cntOf(h,k)>1&&!actsOf(h,k).length?`<span class="lt2">×${cntOf(h,k)}</span>`:CHECK)}</button></div>
       <div class="grid" aria-hidden="true">${gridHTML(h)}</div></div>`}).join('')+'</div>';
   if(pop)popChk(pop);
 }
@@ -412,7 +417,7 @@ function drawDet(){
   const h=state.habits.find(x=>x.id===detId);if(!h){if($('dDet').open)$('dDet').close();return}
   const s=streaks(h),t=today(),y=calM.getFullYear(),m=calM.getMonth(),n=new Date(y,m+1,0).getDate(),lead=calM.getDay();
   let cells=DOW.map(d=>`<div class="dn">${d}</div>`).join('')+'<div></div>'.repeat(lead);
-  for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=key(d);cells+=`<button data-day="${k}" class="${lvlCls(h,k)}${k===key(t)?' t':''}" ${d>t?'disabled':''} aria-pressed="${isDone(h,k)}" aria-label="${d.toDateString()}">${i}</button>`}
+  for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=key(d);cells+=`<button data-day="${k}" class="${lvlCls(h,k)}${k===key(t)?' t':''}"${lvlSty(h,k)} ${d>t?'disabled':''} aria-pressed="${isDone(h,k)}" aria-label="${d.toDateString()}">${i}</button>`}
   const canNext=new Date(y,m+1,1)<=t;
   $('det').style.setProperty('--c',h.color);
   const tk=key(t),doneT=isDone(h,tk),nT=note(h,tk);
@@ -850,7 +855,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261206081827';
+const APP_VERSION='20261206184714';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
