@@ -180,7 +180,8 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 
 #det:focus{outline:none}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px}
-.seg button{min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font-weight:500}
+.seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:48px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font-weight:500}
+.seg small{font:400 11px/14px var(--mono);color:var(--mute);margin-top:2px}
 .seg button[aria-pressed=true]{background:var(--card2);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.2),inset 0 0 0 1px var(--line)}
 .mix{position:relative;height:12px;border-radius:6px;background:color-mix(in srgb,var(--c) 35%,var(--off));overflow:visible}
 .mix b{display:block;height:100%;border-radius:6px 0 0 6px;background:var(--c)}
@@ -290,8 +291,8 @@ dialog#dDet::backdrop{background:rgba(0,0,0,calc(.3 * var(--p,0)))}
 <dialog id="dLog"><form class="sheet" id="lform">
   <div class="sh"><div class="ico" id="lIco"></div><h2 id="lT">Log</h2></div>
   <button type="button" class="goal" id="lGoal" aria-pressed="false"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span id="lGoalT">Hit my goal</span></button>
-  <label class="f">Kind of study</label><div class="seg" id="lMode" role="group" aria-label="Kind of study"><button type="button" data-mode="i" aria-pressed="false">Intensive</button><button type="button" data-mode="e" aria-pressed="false">Extensive</button></div>
-  <p class="tiny" id="lModeH">Intensive: grammar, flashcards, close reading. Extensive: graded readers, podcasts, shows.</p>
+  <label class="f">Kind of study</label><div class="seg" id="lMode" role="group" aria-label="Which kind of minutes you're entering"></div>
+  <p class="tiny" id="lModeH">Intensive: grammar, flashcards, close reading. Extensive: graded readers, podcasts, shows. Switch tabs to log minutes of each kind on the same day.</p>
   <label class="f">Minutes per skill <span id="lTot" style="float:right;color:var(--mute);font-weight:500"></span></label><div id="lSk"></div>
   <label class="f" for="lVoc" id="lVocL">New words learned</label>
   <div class="step"><button type="button" id="lMinus" aria-label="One fewer word">−</button><input id="lVoc" type="number" inputmode="numeric" min="0" max="9999" value="0"><button type="button" id="lPlus" aria-label="One more word">+</button></div>
@@ -502,7 +503,7 @@ function note(h,k){return (state.notes[k]&&state.notes[k][h.id])||null}
 const nf=n=>Math.round(n).toLocaleString();
 const mins=n=>{const m=(n&&n.m)||{};return SK.reduce((a,x)=>a+(+m[x[0]]||0),0)};
 function todayChips(h,k){const n=note(h,k);if(!n)return '';const m=n.m||{};
-  const parts=SK.filter(x=>(+m[x[0]]||0)>0||(!n.m&&(n.sk||[]).includes(x[0]))).map(x=>x[1]+(m[x[0]]?' '+(+m[x[0]])+'m':''));if(n.mode)parts.unshift(MODEN[n.mode]);if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);if(n.v2&&h.unit2)parts.push(`+${+n.v2} ${esc(h.unit2)}`);
+  const parts=SK.filter(x=>(+m[x[0]]||0)>0||(!n.m&&(n.sk||[]).includes(x[0]))).map(x=>x[1]+(m[x[0]]?' '+(+m[x[0]])+'m':''));if(kindLine(n))parts.unshift(kindLine(n));if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);if(n.v2&&h.unit2)parts.push(`+${+n.v2} ${esc(h.unit2)}`);
   return parts.length?'<span class="sk">'+parts.join(' · ')+'</span>':''}
 function langTotals(h){const t={v:0,v2:0,r:0,w:0,l:0,s:0,wk:{r:0,w:0,l:0,s:0}};const wkStart=key(addDays(today(),-6));
   for(const k in state.notes){const n=state.notes[k][h.id];if(!n)continue;t.v+=+n.v||0;t.v2+=+n.v2||0;const m=n.m||{};for(const x of SK){const v=+m[x[0]]||0;t[x[0]]+=v;if(k>=wkStart)t.wk[x[0]]+=v}}
@@ -535,7 +536,8 @@ $('dCnt').addEventListener('click',e=>{if(e.target===$('dCnt'))$('dCnt').close()
 let logCtx=null;
 function openLog(h,k,fromCheck){
   const n=note(h,k)||{m:{},v:0};
-  logCtx={h,k,t:n.t||'',mode:n.mode||'',goal:isDone(h,k),auto:!isDone(h,k),m:Object.assign({r:0,w:0,l:0,s:0},n.m||{}),v:+n.v||0};
+  logCtx={h,k,t:n.t||'',goal:isDone(h,k),auto:!isDone(h,k),mx:splitOf(note(h,k)),v:+n.v||0};
+  logCtx.hasU=sumSk(logCtx.mx.u)>0;logCtx.tab=sumSk(logCtx.mx.i)?'i':sumSk(logCtx.mx.e)?'e':logCtx.hasU?'u':'i';
   const t=today(),d=fromKey(k),diff=Math.round((t-d)/864e5);
   $('lT').textContent=h.name+' · '+(diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}));
   $('lIco').innerHTML=mark(h);$('lform').style.setProperty('--c',h.color);
@@ -543,20 +545,21 @@ function openLog(h,k,fromCheck){
   $('lVoc').value=logCtx.v;$('lNote').value=logCtx.t;drawLog(true);$('dLog').showModal();
 }
 function drawLog(full){
-  const tot=SK.reduce((a,x)=>a+(+logCtx.m[x[0]]||0),0),g=Math.max(1,+logCtx.h.goalMin||60);
+  const X=logCtx.mx,cur=X[logCtx.tab],tot=sumSk(X.i)+sumSk(X.e)+sumSk(X.u),g=Math.max(1,+logCtx.h.goalMin||60);
   if(logCtx.auto)logCtx.goal=tot>=g;
   $('lGoal').setAttribute('aria-pressed',logCtx.goal);
-  document.querySelectorAll('#lMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===logCtx.mode));
+  $('lMode').style.gridTemplateColumns=logCtx.hasU?'1fr 1fr 1fr':'1fr 1fr';
+  $('lMode').innerHTML=(logCtx.hasU?['i','e','u']:['i','e']).map(b=>`<button type="button" data-mode="${b}" aria-pressed="${logCtx.tab===b}">${MODEN[b]}<small>${sumSk(X[b])} min</small></button>`).join('');
   $('lGoalT').textContent=g<=1?'Practised today':`Hit my ${g} minutes`;
   $('lTot').textContent=g<=1?`${tot} min`:`${tot} of ${g} min`;
-  if(full)$('lSk').innerHTML=SK.map(([id,n,c])=>`<div class="mrow" style="--k:${c}"><span>${n}</span><button type="button" data-mm="${id}" data-d="-15" aria-label="15 fewer minutes of ${n}">−</button><input type="number" inputmode="numeric" min="0" max="600" id="m_${id}" value="${+logCtx.m[id]||0}" aria-label="${n} minutes"><button type="button" data-mm="${id}" data-d="15" aria-label="15 more minutes of ${n}">+</button></div>`).join('');
+  if(full)$('lSk').innerHTML=SK.map(([id,n,c])=>`<div class="mrow" style="--k:${c}"><span>${n}</span><button type="button" data-mm="${id}" data-d="-15" aria-label="15 fewer minutes of ${n}">−</button><input type="number" inputmode="numeric" min="0" max="600" id="m_${id}" value="${+cur[id]||0}" aria-label="${n} minutes"><button type="button" data-mm="${id}" data-d="15" aria-label="15 more minutes of ${n}">+</button></div>`).join('');
 }
-$('lSk').addEventListener('input',e=>{const id=e.target.id&&e.target.id.slice(2);if(!id)return;logCtx.m[id]=Math.max(0,Math.min(600,Math.round(+e.target.value||0)));drawLog()});
+$('lSk').addEventListener('input',e=>{const id=e.target.id&&e.target.id.slice(2);if(!id)return;logCtx.mx[logCtx.tab][id]=Math.max(0,Math.min(600,Math.round(+e.target.value||0)));drawLog()});
 $('lform').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='lGoal'){logCtx.goal=!logCtx.goal;logCtx.auto=false;drawLog()}
-  else if(b.dataset.mode){logCtx.mode=logCtx.mode===b.dataset.mode?'':b.dataset.mode;drawLog()}
-  else if(b.dataset.mm){const id=b.dataset.mm;logCtx.m[id]=Math.max(0,Math.min(600,(+logCtx.m[id]||0)+(+b.dataset.d)));$('m_'+id).value=logCtx.m[id];drawLog()}
+  else if(b.dataset.mode){logCtx.tab=b.dataset.mode;drawLog(true)}
+  else if(b.dataset.mm){const id=b.dataset.mm,c=logCtx.mx[logCtx.tab];c[id]=Math.max(0,Math.min(600,(+c[id]||0)+(+b.dataset.d)));$('m_'+id).value=c[id];drawLog()}
   else if(b.id==='lMinus')$('lVoc').value=Math.max(0,(+$('lVoc').value||0)-1);
   else if(b.id==='lPlus')$('lVoc').value=Math.min(9999,(+$('lVoc').value||0)+1);
   else if(b.id==='lMinus2')$('lVoc2').value=Math.max(0,(+$('lVoc2').value||0)-1);
@@ -566,9 +569,9 @@ $('lform').addEventListener('click',e=>{
 $('dLog').addEventListener('click',e=>{if(e.target===$('dLog'))$('dLog').close()});
 $('lform').addEventListener('submit',e=>{
   e.preventDefault();const{h,k}=logCtx;const v=Math.max(0,Math.min(9999,Math.round(+$('lVoc').value||0)));
-  const m={};for(const x of SK){const n=Math.round(+logCtx.m[x[0]]||0);if(n>0)m[x[0]]=n}
+  const m={},mx={};for(const b of ['i','e','u']){for(const x of SK){const n=Math.round(+logCtx.mx[b][x[0]]||0);if(n>0){(mx[b]=mx[b]||{})[x[0]]=n;m[x[0]]=(m[x[0]]||0)+n}}}
   const sk=Object.keys(m),tx=$('lNote').value.trim().slice(0,200),v2=h.unit2?Math.max(0,Math.min(9999,Math.round(+$('lVoc2').value||0))):0;
-  if(sk.length||v||v2||tx){(state.notes[k]=state.notes[k]||{})[h.id]=Object.assign({m,sk,v},v2?{v2}:{},tx?{t:tx}:{},logCtx.mode&&sk.length?{mode:logCtx.mode}:{})}else if(state.notes[k]){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
+  if(sk.length||v||v2||tx){(state.notes[k]=state.notes[k]||{})[h.id]=Object.assign({m,sk,v},v2?{v2}:{},tx?{t:tx}:{},(mx.i||mx.e)&&sk.length?{mx}:{})}else if(state.notes[k]){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
   if(logCtx.goal!==isDone(h,k))toggle(h,k);else persist();
   $('dLog').close();render(h.id);if($('dDet').open)drawDet();
 });
@@ -686,10 +689,16 @@ function plotLevels(h){
     act.forEach(p=>g+=`<circle cx="${x(p.d)}" cy="${y(p.i)}" r="5.5" fill="var(--c)"/>`)}
   el.style.color='var(--ink)';el.innerHTML=g;
 }
-const MODEN={i:'Intensive',e:'Extensive'};
+const MODEN={i:'Intensive',e:'Extensive',u:'Untagged'};
+const sumSk=o=>SK.reduce((a,x)=>a+(+(o||{})[x[0]]||0),0);
+function splitOf(n){const z=()=>({r:0,w:0,l:0,s:0}),o={i:z(),e:z(),u:z()};if(!n)return o;const m=n.m||{};
+  if(n.mx){for(const b of ['i','e','u'])Object.assign(o[b],n.mx[b]||{})}
+  else if(n.mode==='i'||n.mode==='e')Object.assign(o[n.mode],m);else Object.assign(o.u,m);
+  return o}
+const kindLine=n=>{if(!n||!(n.mx||n.mode))return '';const o=splitOf(n),I=sumSk(o.i),E=sumSk(o.e),p=[];if(I)p.push(`Intensive ${I}m`);if(E)p.push(`Extensive ${E}m`);return p.join(' · ')};
 function mixHTML(h){
   const from=key(addDays(today(),-6));let I=0,E=0,U=0;
-  for(const k in state.notes){if(k<from)continue;const n=state.notes[k][h.id];if(!n)continue;const m=mins(n);if(n.mode==='i')I+=m;else if(n.mode==='e')E+=m;else U+=m}
+  for(const k in state.notes){if(k<from)continue;const n=state.notes[k][h.id];if(!n)continue;const o=splitOf(n);I+=sumSk(o.i);E+=sumSk(o.e);U+=sumSk(o.u)}
   const T=I+E;let line,pi=0;
   if(!T)line=U?`${nf(U)} min this week, none tagged yet. Tag each session as intensive or extensive when you log it.`:'No minutes in the last 7 days yet. Tag each session as intensive or extensive when you log it.';
   else{pi=Math.round(I/T*100);const off=pi-30;line=`<strong>${pi}% intensive</strong> · ${100-pi}% extensive over the last 7 days (${nf(T)} min tagged${U?`, ${nf(U)} untagged`:''}). `+(Math.abs(off)<=10?'Right around the 30 / 70 target.':off>0?'More extensive input, like graded readers, podcasts or shows, would bring it toward 30 / 70.':'Some more focused work, like grammar or flashcards, would bring it toward 30 / 70.')}
@@ -699,7 +708,7 @@ function sessionsHTML(h){
   const ks=Object.keys(state.notes).filter(k=>state.notes[k][h.id]).sort().reverse().slice(0,8);
   if(!ks.length)return '';
   return `<div class="chartbox"><h3>Recent sessions</h3><div class="sess">${ks.map(k=>{const n=state.notes[k][h.id],m=n.m||{};
-    const parts=SK.filter(x=>m[x[0]]).map(x=>`${x[1]} ${+m[x[0]]}m`);if(n.mode)parts.unshift(MODEN[n.mode]);if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);
+    const parts=SK.filter(x=>m[x[0]]).map(x=>`${x[1]} ${+m[x[0]]}m`);if(kindLine(n))parts.unshift(kindLine(n));if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);
     return `<button type="button" data-day="${k}"><span class="sd">${fromKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span><span class="sp">${parts.join(' · ')||'Logged'}</span>${n.t?`<span class="sn">${esc(n.t)}</span>`:''}</button>`}).join('')}</div></div>`;
 }
 
@@ -877,7 +886,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261207164054';
+const APP_VERSION='20261207164353';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
