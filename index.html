@@ -852,7 +852,7 @@ $('bkNow').addEventListener('click',saveBackupFile);
 $('sFileIn').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;restoreText(await f.text());e.target.value=''});
 bkBanner();
 const GHK='habit-tracker-gh';
-let ghCfg=null,ghTimer=null,ghBusy=false,ghAgain=false,ghSha=null;
+let ghCfg=null,ghTimer=null,ghBusy=false,ghAgain=false,ghSha=null,ghTop=0;
 try{ghCfg=JSON.parse(localStorage.getItem(GHK)||'null')}catch(e){}if(ghCfg){delete ghCfg.paused;delete ghCfg.force}
 if(ghCfg&&!ghCfg.at){ghCfg.at=Date.now();ghCfg.exp=ghCfg.exp||ghCfg.at+90*864e5;try{localStorage.setItem(GHK,JSON.stringify(ghCfg))}catch(e){}}
 const b64=t=>btoa(unescape(encodeURIComponent(t))),unb64=t=>decodeURIComponent(escape(atob(String(t).replace(/\s/g,''))));
@@ -869,14 +869,16 @@ async function ghPush(){if(!ghCfg||!STANDALONE)return;if(ghBusy){ghAgain=true;re
   try{if(ghSha===null){const j=await ghGetSha();ghSha=j?j.sha:'';
       // never let a nearly empty phone replace a fuller backup
       ghCfg.paused=null;
-      if(j&&!ghCfg.force){let rem=null;try{rem=JSON.parse(j.content?unb64(j.content):'')}catch(e){}if(rem&&bkSize(rem)>bkSize(state))ghCfg.paused={n:bkSize(rem),m:bkSize(state)}}}
+      if(j&&!ghCfg.force){let rem=null;try{rem=JSON.parse(j.content?unb64(j.content):'')}catch(e){}if(rem)ghTop=bkSize(rem)}}
+    // the safety guard: a push may never leave GitHub with fewer logged days than it already has
+    ghCfg.paused=!ghCfg.force&&bkSize(state)<ghTop?{n:ghTop,m:bkSize(state)}:null;if(!ghCfg.paused)$('ghForce').hidden=true;
     if(ghCfg.paused){ghSetStat(pauseMsg(ghCfg.paused));$('ghForce').hidden=false;ghBusy=false;return}
     const body={message:'Backup '+new Date().toISOString(),content:b64(JSON.stringify(state,null,1))};if(ghSha)body.sha=ghSha;
     let r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
     if(r.status===409||r.status===422){const j=await ghGetSha();ghSha=j?j.sha:'';if(ghSha)body.sha=ghSha;else delete body.sha;r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}})}
     if(r.status===401){ghCfg.bad=true;keyBanner()}
     if(!r.ok)throw new Error(r.status===401?'GitHub key expired or was revoked. Add a new one in Settings.':'GitHub error '+r.status+'.');
-    const j=await r.json();ghSha=j.content&&j.content.sha||'';if(ghCfg.bad){ghCfg.bad=false;keyBanner()}markBackup();ghSetStat('Backed up to GitHub '+new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}
+    const j=await r.json();ghSha=j.content&&j.content.sha||'';ghTop=bkSize(state);ghCfg.force=false;if(ghCfg.bad){ghCfg.bad=false;keyBanner()}markBackup();ghSetStat('Backed up to GitHub '+new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}
   catch(e){ghSetStat('Backup failed: '+(e.message||'no connection')+' It will retry on your next change.')}
   ghBusy=false;if(ghAgain)ghSchedule()}
 function keyBanner(){const b=$('keyBan');if(!b)return;if(!ghCfg||!STANDALONE){b.hidden=true;return}
@@ -913,7 +915,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261208061333';
+const APP_VERSION='20261208062208';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
