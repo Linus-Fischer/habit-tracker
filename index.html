@@ -179,6 +179,7 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
 #det:focus{outline:none}
+#ghList{margin:8px 0}#ghList button{background:var(--card2)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px}
 .seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:48px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font-weight:500}
 .seg small{font:400 11px/14px var(--mono);color:var(--mute);margin-top:2px}
@@ -253,6 +254,10 @@ dialog#dDet::backdrop{background:rgba(0,0,0,calc(.3 * var(--p,0)))}
   <input type="password" id="ghTok" placeholder="Paste your GitHub key (github_pat_…)" autocomplete="off" aria-label="GitHub key" style="margin-top:8px">
   <div class="acts" style="margin-top:8px"><button type="button" class="ghost" id="ghOff">Turn off</button><button type="button" class="primary" id="ghSave">Connect</button></div>
   <button type="button" class="ghost wide" id="ghRestore">Restore from GitHub</button>
+  <button type="button" class="ghost wide" id="ghHist">Restore an earlier backup</button>
+  <div class="sess" id="ghList"></div>
+  <button type="button" class="ghost wide danger" id="ghForce" hidden>Back up this phone anyway</button>
+  <button type="button" class="ghost wide" id="sUndo" hidden>Undo the restore</button>
   <p class="tiny" id="ghStat"></p></div>
   <div id="sPw"><label class="f">Password</label><button type="button" class="ghost wide" id="sChange">Change password</button><button type="button" class="ghost wide" id="sLock">Lock now</button></div>
   <p class="lkE" id="sMsg" role="status"></p>
@@ -828,7 +833,10 @@ $('gear').addEventListener('click',()=>{$('sMsg').textContent='';$('sPaste').val
 $('sClose').addEventListener('click',()=>$('dSet').close());
 $('dSet').addEventListener('click',e=>{if(e.target===$('dSet'))$('dSet').close()});
 $('sCopy').addEventListener('click',async()=>{const txt=JSON.stringify(state);try{await navigator.clipboard.writeText(txt);markBackup();$('sMsg').textContent='Backup copied. Paste it into Notes to keep it.'}catch(e){$('sPaste').value=txt;$('sPaste').select();$('sMsg').textContent='Copying was blocked. The backup is in the box above: select it and copy.'}});
+const PREVK='habit-tracker-before-restore';
 function restoreText(txt){try{const d=JSON.parse(String(txt).trim());if(!d||!Array.isArray(d.habits))throw 0;
+  try{localStorage.setItem(PREVK,JSON.stringify(state))}catch(e){}$('sUndo').hidden=false;
+  if(ghCfg){ghCfg.paused=null;ghCfg.force=false;$('ghForce').hidden=true}
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';return true}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.';return false}}
 const BKK='habit-tracker-lastbackup';
 function markBackup(){try{localStorage.setItem(BKK,String(Date.now()))}catch(e){}bkBanner()}
@@ -845,7 +853,7 @@ $('sFileIn').addEventListener('change',async e=>{const f=e.target.files&&e.targe
 bkBanner();
 const GHK='habit-tracker-gh';
 let ghCfg=null,ghTimer=null,ghBusy=false,ghAgain=false,ghSha=null;
-try{ghCfg=JSON.parse(localStorage.getItem(GHK)||'null')}catch(e){}
+try{ghCfg=JSON.parse(localStorage.getItem(GHK)||'null')}catch(e){}if(ghCfg){delete ghCfg.paused;delete ghCfg.force}
 if(ghCfg&&!ghCfg.at){ghCfg.at=Date.now();ghCfg.exp=ghCfg.exp||ghCfg.at+90*864e5;try{localStorage.setItem(GHK,JSON.stringify(ghCfg))}catch(e){}}
 const b64=t=>btoa(unescape(encodeURIComponent(t))),unb64=t=>decodeURIComponent(escape(atob(String(t).replace(/\s/g,''))));
 function ghSetStat(t){try{if(ghCfg){ghCfg.stat=t;localStorage.setItem(GHK,JSON.stringify(ghCfg))}}catch(e){}const el=$('ghStat');if(el)el.textContent=t}
@@ -854,8 +862,15 @@ async function gh(path,opt={}){const r=await fetch('https://api.github.com/repos
 async function ghCheck(){const r=await gh('');try{const h=r.headers.get('github-authentication-token-expiration');if(h){const t=Date.parse(h.replace(' UTC','Z').replace(' ','T'));if(t)ghCfg.exp=t}}catch(e){}if(r.status===401)throw new Error('GitHub didn’t accept that key. Check you copied all of it.');if(r.status===404){let who='';try{const u=await fetch('https://api.github.com/user',{cache:'no-store',headers:{'Authorization':'Bearer '+ghCfg.tok,'Accept':'application/vnd.github+json'}});if(u.ok)who=(await u.json()).login||''}catch(e){}
     throw new Error(who?`Your key works (signed in as ${who}), but it isn’t allowed to see ${ghCfg.repo}. On GitHub, edit the key: Repository access → Only select repositories → add ${ghCfg.repo.split('/')[1]}, and Contents → Read and write. Then tap Connect again.`:`Can’t find ${ghCfg.repo} with this key. Check the spelling and that the key has access to that repo.`)}if(!r.ok)throw new Error('GitHub error '+r.status+'.');const j=await r.json();if(!j.private)throw new Error('That repo is public. Backups only go to a private repo, so your data stays private.');return j}
 async function ghGetSha(){const r=await gh('/contents/backup.json');if(r.status===404)return null;if(!r.ok)throw new Error('GitHub error '+r.status+'.');const j=await r.json();return j}
+const bkSize=d=>d?new Set([...Object.keys(d.log||{}),...Object.keys(d.notes||{})]).size:0;
+const bkSum=d=>{const n=bkSize(d),ks=[...Object.keys(d.log||{}),...Object.keys(d.notes||{})].sort();const hn=(d.habits||[]).length;return `${hn} habit${hn===1?'':'s'} · ${n} day${n===1?'':'s'} logged${ks.length?' · up to '+fmtD(ks[ks.length-1]):''}`};
+const pauseMsg=p=>`Automatic backup is paused. GitHub has a fuller backup (${p.n} days logged) than this phone (${p.m}). Tap Restore from GitHub to bring it back, or Back up this phone anyway to replace it.`;
 async function ghPush(){if(!ghCfg||!STANDALONE)return;if(ghBusy){ghAgain=true;return}ghBusy=true;ghAgain=false;
-  try{if(ghSha===null){const j=await ghGetSha();ghSha=j?j.sha:''}
+  try{if(ghSha===null){const j=await ghGetSha();ghSha=j?j.sha:'';
+      // never let a nearly empty phone replace a fuller backup
+      ghCfg.paused=null;
+      if(j&&!ghCfg.force){let rem=null;try{rem=JSON.parse(j.content?unb64(j.content):'')}catch(e){}if(rem&&bkSize(rem)>bkSize(state))ghCfg.paused={n:bkSize(rem),m:bkSize(state)}}}
+    if(ghCfg.paused){ghSetStat(pauseMsg(ghCfg.paused));$('ghForce').hidden=false;ghBusy=false;return}
     const body={message:'Backup '+new Date().toISOString(),content:b64(JSON.stringify(state,null,1))};if(ghSha)body.sha=ghSha;
     let r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
     if(r.status===409||r.status===422){const j=await ghGetSha();ghSha=j?j.sha:'';if(ghSha)body.sha=ghSha;else delete body.sha;r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}})}
@@ -882,12 +897,23 @@ $('ghRestore').addEventListener('click',async()=>{if(!ghCfg){$('ghStat').textCon
   try{const j=await ghGetSha();if(!j){$('ghStat').textContent='No backup on GitHub yet.';return}ghSha=j.sha;let txt=j.content?unb64(j.content):'';
     if(!txt&&j.download_url){const r=await gh('/contents/backup.json',{headers:{'Accept':'application/vnd.github.raw'}});txt=await r.text()}
     if(restoreText(txt))$('ghStat').textContent='Restored from GitHub.'}catch(e){$('ghStat').textContent='Couldn’t restore: '+(e.message||'no connection')}});
+$('ghForce').addEventListener('click',()=>{if(!ghCfg)return;ghCfg.paused=null;ghCfg.force=true;$('ghForce').hidden=true;ghSetStat('Backing up this phone…');ghPush()});
+$('sUndo').addEventListener('click',()=>{let t='';try{t=localStorage.getItem(PREVK)||''}catch(e){}if(!t)return;const d=JSON.parse(t);load(d);state.mig=Math.max(+d.mig||0,5);persist();render();$('sUndo').hidden=true;$('sMsg').textContent='Restore undone. Your data is back to how it was.'});
+let ghHist=[];
+$('ghHist').addEventListener('click',async()=>{if(!ghCfg){$('ghStat').textContent='Connect GitHub first.';return}$('ghStat').textContent='Loading earlier backups…';$('ghList').innerHTML='';
+  try{const r=await gh('/commits?path=backup.json&per_page=30');if(!r.ok)throw new Error('GitHub error '+r.status+'.');const cs=await r.json();
+    if(!cs.length){$('ghStat').textContent='No backups on GitHub yet.';return}
+    ghHist=(await Promise.all(cs.map(async c=>{try{const x=await gh('/contents/backup.json?ref='+c.sha);if(!x.ok)return null;const j=await x.json();const txt=j.content?unb64(j.content):'';const d=JSON.parse(txt);if(!d||!Array.isArray(d.habits))return null;return{date:(c.commit.committer||c.commit.author).date,txt,d}}catch(e){return null}}))).filter(Boolean);
+    $('ghList').innerHTML=ghHist.map((it,i)=>`<button type="button" data-hi="${i}"><span class="sd">${new Date(it.date).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><span class="sp">${esc(bkSum(it.d))}</span></button>`).join('');
+    $('ghStat').textContent='Tap a backup to restore it. You can undo afterwards.'}catch(e){$('ghStat').textContent='Couldn’t load backups: '+(e.message||'no connection')}});
+$('ghList').addEventListener('click',e=>{const b=e.target.closest('[data-hi]');if(!b)return;const it=ghHist[+b.dataset.hi];if(!it)return;
+  if(restoreText(it.txt)){$('ghList').innerHTML='';$('ghStat').textContent='Restored the backup from '+new Date(it.date).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. It will be saved as your latest backup.';ghSchedule()}});
 keyBanner();document.addEventListener('visibilitychange',()=>{if(!document.hidden)keyBanner()});
 $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').value.trim());if(!d||!Array.isArray(d.habits))throw 0;
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261208060721';
+const APP_VERSION='20261208061333';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
