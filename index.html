@@ -249,8 +249,8 @@ dialog#dDet::backdrop{background:rgba(0,0,0,calc(.3 * var(--p,0)))}
   <label class="f" for="sPaste">Restore from a backup</label><textarea id="sPaste" rows="3" placeholder="Paste a backup here"></textarea>
   <button type="button" class="ghost wide" id="sRestore">Restore pasted backup</button>
   <label class="ghost wide filebtn">Restore from a backup file<input type="file" id="sFileIn" accept=".json,application/json,text/plain"></label>
-  <div id="sGh"><label class="f">Automatic backup to GitHub</label>
-  <p class="tiny" style="margin-top:0">Saves a copy to a <strong>private</strong> GitHub repo a few seconds after each change. The key stays on this phone.</p>
+  <div id="sGh"><label class="f">Sync and backup with GitHub</label>
+  <p class="tiny" style="margin-top:0">Keeps your devices in sync through a <strong>private</strong> GitHub repo: changes are saved there a few seconds after you make them, and each device pulls the latest when you open the app. The key stays on this device.</p>
   <input type="text" id="ghRepo" placeholder="Linus-Fischer/habit-data" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Backup repository">
   <input type="password" id="ghTok" placeholder="Paste your GitHub key (github_pat_…)" autocomplete="off" aria-label="GitHub key" style="margin-top:8px">
   <div class="acts" style="margin-top:8px"><button type="button" class="ghost" id="ghOff">Turn off</button><button type="button" class="primary" id="ghSave">Connect</button></div>
@@ -366,6 +366,37 @@ const guessIcon=n=>/exer|gym|work|lift/i.test(n)?'lift':/run|walk/i.test(n)?'run
 let state={habits:[],log:{},notes:{}},dbRef=null,saving=false,pending=false,lastSaved='',syncMsg='Saved on this device';
 let detId=null,calM=null,editing=null,draft=null,undoFn=null,tt=null;
 try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&Array.isArray(s.habits)){state=s;state.notes=state.notes||{}}}catch(e){}
+let SIG=null;
+// ---- Sync: each device keeps its own copy; GitHub holds the shared one. Every change is stamped per day+habit,
+// so a merge keeps the newest version of each entry and never drops a log the other device has.
+function cellKeys(st){const s=new Set();for(const k in st.log||{})for(const h of st.log[k])s.add(k+'|'+h);
+  for(const f of ['notes','act','cnt'])for(const k in st[f]||{})for(const h in st[f][k])s.add(k+'|'+h);return s}
+function cellOf(st,c){const[k,h]=c.split('|');return{d:((st.log||{})[k]||[]).includes(h),n:((st.notes||{})[k]||{})[h]||null,a:((st.act||{})[k]||{})[h]||null,c:((st.cnt||{})[k]||{})[h]||null}}
+function sigsOf(st){const c={},h={};for(const x of cellKeys(st))c[x]=JSON.stringify(cellOf(st,x));for(const x of st.habits||[])h[x.id]=JSON.stringify(x);return{c,h}}
+function stampChanges(){if(!SIG){SIG=sigsOf(state);return}const n=sigsOf(state),now=Date.now();state.mt=state.mt||{};state.hmt=state.hmt||{};
+  for(const c of new Set([...Object.keys(SIG.c),...Object.keys(n.c)]))if(SIG.c[c]!==n.c[c])state.mt[c]=now;
+  for(const id of Object.keys(n.h))if(SIG.h[id]!==n.h[id])state.hmt[id]=now;SIG=n}
+function mergeStates(L,R){
+  const Lc=cellKeys(L),Rc=cellKeys(R);
+  // a fresh device (nothing logged yet) simply takes the shared copy
+  if(!Lc.size&&!Object.keys(L.mt||{}).length&&!Object.keys(L.del||{}).length&&Rc.size)return JSON.parse(JSON.stringify(R));
+  const out={habits:[],log:{},notes:{},act:{},cnt:{},mt:{},hmt:{},del:{},mig:Math.max(+L.mig||0,+R.mig||0),cstamp:(L.cstamp||'')>(R.cstamp||'')?L.cstamp||'':R.cstamp||''};
+  for(const id of new Set([...Object.keys(L.del||{}),...Object.keys(R.del||{})]))out.del[id]=Math.max((L.del||{})[id]||0,(R.del||{})[id]||0);
+  const hm=new Map();for(const h of R.habits||[])hm.set(h.id,{h,t:(R.hmt||{})[h.id]||0});
+  const order=[];for(const h of L.habits||[]){order.push(h.id);const t=(L.hmt||{})[h.id]||0,r=hm.get(h.id);hm.set(h.id,!r||t>=r.t?{h,t}:r)}
+  for(const h of R.habits||[])if(!order.includes(h.id))order.push(h.id);
+  for(const id of order){const e=hm.get(id);if(out.del[id]&&out.del[id]>=e.t)continue;out.habits.push(e.h);if(e.t)out.hmt[id]=e.t}
+  const alive=new Set(out.habits.map(h=>h.id));
+  for(const c of new Set([...Lc,...Rc,...Object.keys(L.mt||{}),...Object.keys(R.mt||{})])){const[k,h]=c.split('|');if(!alive.has(h))continue;
+    const lt=(L.mt||{})[c]||0,rt=(R.mt||{})[c]||0,a=cellOf(L,c),b=cellOf(R,c);
+    const v=lt>rt?a:rt>lt?b:{d:a.d||b.d,n:a.n||b.n,a:a.a||b.a,c:Math.max(+a.c||0,+b.c||0)||null};
+    if(v.d)(out.log[k]=out.log[k]||[]).push(h);if(v.n)(out.notes[k]=out.notes[k]||{})[h]=v.n;if(v.a)(out.act[k]=out.act[k]||{})[h]=v.a;if(v.c)(out.cnt[k]=out.cnt[k]||{})[h]=v.c;
+    const t=Math.max(lt,rt);if(t)out.mt[c]=t}
+  return JSON.parse(JSON.stringify(out))}
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+function adopt(m){const before=canon(state);m.habits=(m.habits||[]).map(norm);state=m;state.notes=state.notes||{};SIG=sigsOf(state);try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}
+  if(canon(state)!==before){render();if($('dDet').open)drawDet();return true}return false}
+
 
 const norm=h=>{if(RECOL[h.color])h.color=RECOL[h.color];if(!h.lang&&!Array.isArray(h.acts)&&/exer|workout|gym|fitness/i.test(h.name))h.acts=['Run','Lift','Yoga','Rock climbing'];if(h.lang===undefined)h.lang=/korean|chinese|japan|spanish|french|german|lang/i.test(h.name);if(h.lang){if(!h.unit)h.unit=/chinese|mandarin/i.test(h.name)?'characters':'words';h.known=Math.max(0,+h.known||0);if(h.target===undefined)h.target=/korean/i.test(h.name)?1500:/chinese|mandarin/i.test(h.name)?1000:0;h.goalMin=Math.max(1,+h.goalMin||(/german/i.test(h.name)?1:60));if(!h.exam){h.exam=exFor(h.name);h.exam.date='';h.exam.scores=[]}h.exam.scores=h.exam.scores||[];if(h.exam.name==='HSK 2'&&h.exam.sections.length===2&&h.exam.passTotal===120&&!h.exam.scores.length){const d=exFor('chinese');Object.assign(h.exam,{sections:d.sections,passTotal:d.passTotal,need:d.need})}if(!h.ms||!SYS[h.ms.sys])h.ms={sys:sysFor(h.name),t:{},r:{}};h.ms.t=h.ms.t||{};h.ms.r=h.ms.r||{}}h.icon=ICONS[h.icon]?h.icon:guessIcon(h.name);h.desc=h.desc||'';if(!Array.isArray(h.days)||!h.days.length)h.days=[0,1,2,3,4,5,6];return h};
 const isDone=(h,k)=>(state.log[k]||[]).includes(h.id);
@@ -381,7 +412,7 @@ function streaks(h){
 function total(h){let n=0;for(const k in state.log)if(state.log[k].includes(h.id))n++;return n}
 function rate(h,n){let s=0,y=0;const t=today();for(let i=0;i<n;i++){const d=addDays(t,-i);if(!sched(h,d)||key(d)<h.created)continue;if(i===0&&!isDone(h,key(d)))continue;s++;if(isDone(h,key(d)))y++}return s?Math.round(y/s*100):0}
 
-function persist(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}try{ghSchedule()}catch(e){}if(dbRef){pending=true;flush()}}
+function persist(){try{stampChanges()}catch(e){}try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}try{ghSchedule()}catch(e){}if(dbRef){pending=true;flush()}}
 async function flush(){
   if(saving||!pending)return;saving=true;pending=false;
   const body=JSON.parse(JSON.stringify(state)),s=JSON.stringify(body);
@@ -490,9 +521,9 @@ $('form').addEventListener('submit',e=>{
 });
 $('fDel').addEventListener('click',()=>{
   const h=editing,idx=state.habits.indexOf(h);if(idx<0)return;const snap=JSON.parse(JSON.stringify(state.log)),snapN=JSON.parse(JSON.stringify(state.notes));for(const k in state.notes){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
-  state.habits.splice(idx,1);for(const k in state.log){state.log[k]=state.log[k].filter(x=>x!==h.id);if(!state.log[k].length)delete state.log[k]}
+  state.habits.splice(idx,1);(state.del=state.del||{})[h.id]=Date.now();for(const k in state.log){state.log[k]=state.log[k].filter(x=>x!==h.id);if(!state.log[k].length)delete state.log[k]}
   $('dEd').close();persist();render();
-  $('tMsg').textContent=`Deleted “${h.name}”`;undoFn=()=>{state.habits.splice(idx,0,h);state.log=snap;state.notes=snapN;persist();render()};
+  $('tMsg').textContent=`Deleted “${h.name}”`;undoFn=()=>{state.habits.splice(idx,0,h);if(state.del)delete state.del[h.id];state.log=snap;state.notes=snapN;persist();render()};
   $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),6000);
 });
 $('tBtn').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('show')});
@@ -808,7 +839,7 @@ function applyCounts(){
   state.cstamp=countsDoc.stamp;persist();render();if($('dDet').open)drawDet();
 }
 function seed(){if(state.habits.length)return migrate();const c=key(today());SEED.forEach(([name,desc,icon,color],i)=>state.habits.push(norm({id:'s'+i+Date.now().toString(36),name,desc,icon,color,days:[0,1,2,3,4,5,6],created:c})));state.mig=4;migrate();render()}
-function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},cnt:x.cnt||{},act:x.act||{},mig:x.mig||0,cstamp:x.cstamp||''}}
+function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},cnt:x.cnt||{},act:x.act||{},mig:x.mig||0,cstamp:x.cstamp||'',mt:x.mt||{},hmt:x.hmt||{},del:x.del||{}}}
 
 state.habits.forEach(norm);render();
 document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'){if(i.value==='0'){i.dataset.z='1';i.value=''}if(!i.placeholder)i.placeholder='0'}});
@@ -867,21 +898,26 @@ const bkSize=d=>d?new Set([...Object.keys(d.log||{}),...Object.keys(d.notes||{})
 const bkSum=d=>{const n=bkSize(d),ks=[...Object.keys(d.log||{}),...Object.keys(d.notes||{})].sort();const hn=(d.habits||[]).length;return `${hn} habit${hn===1?'':'s'} · ${n} day${n===1?'':'s'} logged${ks.length?' · up to '+fmtD(ks[ks.length-1]):''}`};
 const pauseMsg=p=>`Automatic backup is paused. GitHub has a fuller backup (${p.n} days logged) than this phone (${p.m}). Tap Restore from GitHub to bring it back, or Back up this phone anyway to replace it.`;
 async function ghPush(){if(!ghCfg||!STANDALONE)return;if(ghBusy){ghAgain=true;return}ghBusy=true;ghAgain=false;
-  try{if(ghSha===null){const j=await ghGetSha();ghSha=j?j.sha:'';
-      // never let a nearly empty phone replace a fuller backup
-      ghCfg.paused=null;
-      if(j&&!ghCfg.force){let rem=null;try{rem=JSON.parse(j.content?unb64(j.content):'')}catch(e){}if(rem)ghTop=bkSize(rem)}}
-    // the safety guard: a push may never leave GitHub with fewer logged days than it already has
-    ghCfg.paused=!ghCfg.force&&bkSize(state)<ghTop?{n:ghTop,m:bkSize(state)}:null;if(!ghCfg.paused)$('ghForce').hidden=true;
-    if(ghCfg.paused){ghSetStat(pauseMsg(ghCfg.paused));$('ghForce').hidden=false;ghBusy=false;return}
+  const when=()=>new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  try{
+    // 1. pull the shared copy and merge it in, so the other device's logs are never overwritten
+    const j=await ghGetSha();ghSha=j?j.sha:'';let rem=null;
+    if(j){try{rem=JSON.parse(j.content?unb64(j.content):'')}catch(e){}}
+    if(rem&&Array.isArray(rem.habits)){adopt(mergeStates(state,rem));ghTop=bkSize(rem)}
+    if(rem&&canon(rem)===canon(state)){ghCfg.paused=null;$('ghForce').hidden=true;markBackup();ghSetStat('In sync with GitHub '+when());ghCfg.force=false;ghBusy=false;if(ghAgain)ghSchedule();return}
+    // 2. the safety guard: never let a device with much less data replace the shared copy
+    ghCfg.paused=!ghCfg.force&&(ghTop-bkSize(state)>2||(ghTop>0&&bkSize(state)===0))?{n:ghTop,m:bkSize(state)}:null;$('ghForce').hidden=!ghCfg.paused;
+    if(ghCfg.paused){ghSetStat(pauseMsg(ghCfg.paused));ghBusy=false;return}
+    // 3. push the merged copy
     const body={message:'Backup '+new Date().toISOString(),content:b64(JSON.stringify(state,null,1))};if(ghSha)body.sha=ghSha;
-    let r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
-    if(r.status===409||r.status===422){const j=await ghGetSha();ghSha=j?j.sha:'';if(ghSha)body.sha=ghSha;else delete body.sha;r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}})}
+    const r=await gh('/contents/backup.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
+    if(r.status===409||r.status===422){ghAgain=true;throw new Error('the other device saved at the same moment, retrying.')}
     if(r.status===401){ghCfg.bad=true;keyBanner()}
     if(!r.ok)throw new Error(r.status===401?'GitHub key expired or was revoked. Add a new one in Settings.':'GitHub error '+r.status+'.');
-    const j=await r.json();ghSha=j.content&&j.content.sha||'';ghTop=bkSize(state);ghCfg.force=false;if(ghCfg.bad){ghCfg.bad=false;keyBanner()}markBackup();ghSetStat('Backed up to GitHub '+new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}
-  catch(e){ghSetStat('Backup failed: '+(e.message||'no connection')+' It will retry on your next change.')}
+    const k=await r.json();ghSha=k.content&&k.content.sha||'';ghTop=bkSize(state);ghCfg.force=false;if(ghCfg.bad){ghCfg.bad=false;keyBanner()}markBackup();ghSetStat('Synced with GitHub '+when())}
+  catch(e){ghSetStat('Sync failed: '+(e.message||'no connection')+' It will retry on your next change.')}
   ghBusy=false;if(ghAgain)ghSchedule()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ghCfg&&STANDALONE)ghPush()});
 function keyBanner(){const b=$('keyBan');if(!b)return;if(!ghCfg||!STANDALONE){b.hidden=true;return}
   const exp=ghCfg.exp||((ghCfg.at||Date.now())+90*864e5),left=Math.ceil((exp-Date.now())/864e5);
   if(ghCfg.bad){$('keyTxt').textContent='GitHub backup stopped: the key expired or was revoked';b.hidden=false}
@@ -916,7 +952,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261209024112';
+const APP_VERSION='20261209025221';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -1023,7 +1059,7 @@ new MutationObserver(modalState).observe(document.body,{subtree:true,attributes:
 addEventListener('scroll',()=>document.querySelector('.bar').classList.toggle('edge',scrollY>4),{passive:true});
 (async()=>{
   try{
-    if(STANDALONE||!window.claude||!claude.use){seed();loaded=true;if(STANDALONE)loadCountsFile();return}
+    if(STANDALONE||!window.claude||!claude.use){seed();loaded=true;if(STANDALONE){loadCountsFile();setTimeout(()=>{if(ghCfg)ghPush()},400)}return}
     const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!db||!user){seed();return}
     const uid=await user.id();if(!uid){seed();return}
