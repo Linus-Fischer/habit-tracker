@@ -179,6 +179,7 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
 #det:focus{outline:none}
+html.modal,html.modal body{overflow:hidden}html.modal .bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 #ghList{margin:8px 0}#ghList button{background:var(--card2)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px}
 .seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:48px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font-weight:500}
@@ -201,7 +202,7 @@ body{font-optical-sizing:auto}
 .toast{background:color-mix(in srgb,#2a2a2d 88%,transparent);color:#f5f5f7;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .toast button{color:#f5f5f7}
 /* sheets: the dialog is the scrim, the sheet rides on a spring */
-dialog.sht[open]{position:fixed;inset:0;width:100%;height:100%;max-height:none;margin:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,calc(.45 * var(--p,0)));overflow:hidden}
+dialog.sht[open]{position:fixed;top:0;left:0;right:0;bottom:auto;z-index:100;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,calc(.45 * var(--p,0)));overflow:hidden}
 dialog.sht .sheet{width:100%;max-height:calc(100% - env(safe-area-inset-top) - 12px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:8px;transform:translate3d(0,100%,0);box-shadow:0 -8px 32px rgba(0,0,0,.18);will-change:transform}
 .grab{display:block;width:100%;height:20px;margin:0 0 8px;position:relative;touch-action:none}
 .grab::after{content:"";position:absolute;left:50%;top:8px;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--ink);opacity:.18}
@@ -915,7 +916,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261208062208';
+const APP_VERSION='20261209024112';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -982,6 +983,13 @@ function makeSheet(d){
   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end);
 }
 ['dSet','dCnt','dEd','dLog','dTest','dExam'].forEach(id=>makeSheet($(id)));
+// Size open sheets to the visible screen (iPad and iPhone keyboards change it), and quiet the page behind them
+function fitSheets(){const vv=window.visualViewport,h=Math.round(vv?vv.height:innerHeight),t=Math.round(vv?vv.offsetTop:0);
+  document.querySelectorAll('dialog.sht[open]').forEach(d=>{d.style.height=h+'px';d.style.top=t+'px'})}
+function modalState(){document.documentElement.classList.toggle('modal',!!document.querySelector('dialog[open]'));fitSheets()}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitSheets);visualViewport.addEventListener('scroll',fitSheets)}
+addEventListener('resize',fitSheets);addEventListener('orientationchange',()=>setTimeout(fitSheets,300));
+new MutationObserver(modalState).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 
 // Detail screen: pushes in from the right, goes back to the right; swipe from the left edge to go back
 (function(){
