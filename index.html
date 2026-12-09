@@ -842,8 +842,13 @@ function seed(){if(state.habits.length)return migrate();const c=key(today());SEE
 function load(d){const x=JSON.parse(JSON.stringify(d));state={habits:x.habits.map(norm),log:x.log||{},notes:x.notes||{},cnt:x.cnt||{},act:x.act||{},mig:x.mig||0,cstamp:x.cstamp||'',mt:x.mt||{},hmt:x.hmt||{},del:x.del||{}}}
 
 state.habits.forEach(norm);render();
-document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'){if(i.value==='0'){i.dataset.z='1';i.value=''}if(!i.placeholder)i.placeholder='0'}});
-document.addEventListener('focusout',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.type==='number'&&i.value===''&&i.dataset.z){i.value='0';delete i.dataset.z;i.dispatchEvent(new Event('input',{bubbles:true}))}});
+// Number boxes: tapping one clears it so what you type replaces the old number (shown faintly as a hint);
+// leave without typing and the old number comes back
+document.addEventListener('focusin',e=>{const i=e.target;if(i.tagName!=='INPUT'||i.type!=='number')return;
+  i.dataset.o=i.value;i.dataset.ph=i.placeholder||'';if(i.value!==''){i.placeholder=i.value;i.value=''}else if(!i.placeholder)i.placeholder='0'});
+document.addEventListener('focusout',e=>{const i=e.target;if(i.tagName!=='INPUT'||i.type!=='number'||i.dataset.o===undefined)return;
+  if(i.value===''&&i.dataset.o!==''){i.value=i.dataset.o;i.dispatchEvent(new Event('input',{bubbles:true}))}
+  i.placeholder=i.dataset.ph;delete i.dataset.o;delete i.dataset.ph});
 const STANDALONE=!(window.claude&&window.claude.use)&&!/claude|anthropic/i.test(location.hostname)&&location.protocol!=='about:'&&!/^(null|)$/.test(location.origin||'');
 const PWK='habit-tracker-pw',REMK='habit-tracker-remember';
 const remembered=()=>{try{return localStorage.getItem(REMK)==='1'}catch(e){return false}};
@@ -952,7 +957,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261209025221';
+const APP_VERSION='20261209030558';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
