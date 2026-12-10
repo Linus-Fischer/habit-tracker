@@ -179,6 +179,7 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
 #det:focus{outline:none}
+dialog.sht[open]{overflow:clip}dialog.sht .sheet:focus{outline:none}
 html.modal,html.modal body{overflow:hidden}html.modal .bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 #ghList{margin:8px 0}#ghList button{background:var(--card2)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--deep);border:1px solid var(--line);border-radius:12px}
@@ -957,7 +958,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261209030558';
+const APP_VERSION='20261210052443';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -990,14 +991,16 @@ document.addEventListener('touchstart',()=>{},{passive:true}); // lets iOS show 
 
 // Sheets: slide up from the bottom, drag down to dismiss (with momentum), tap the dim area to close
 function makeSheet(d){
-  const sh=d.querySelector('.sheet');if(!sh)return;d.classList.add('sht');
+  const sh=d.querySelector('.sheet');if(!sh)return;d.classList.add('sht');sh.tabIndex=-1;
+  // Safari scrolls the dimmed layer to reveal whatever it focuses, which shoves the sheet off the top; keep it pinned
+  d.addEventListener('scroll',()=>{if(d.scrollTop||d.scrollLeft){d.scrollTop=0;d.scrollLeft=0}});
   const g=document.createElement('div');g.className='grab';g.setAttribute('aria-hidden','true');sh.prepend(g);
   const o={x:0,v:0,raf:0};let H=1,closing=false;
-  const apply=x=>{sh.style.transform=`translate3d(0,${x}px,0)`;d.style.setProperty('--p',Math.max(0,Math.min(1,1-x/H)))};
+  const apply=x=>{if(d.scrollTop||d.scrollLeft){d.scrollTop=0;d.scrollLeft=0}sh.style.transform=`translate3d(0,${x}px,0)`;d.style.setProperty('--p',Math.max(0,Math.min(1,1-x/H)))};
   const nShow=d.showModal.bind(d),nClose=d.close.bind(d);
   d.showModal=()=>{
     if(d.open&&!closing)return;
-    if(!d.open){nShow();sh.scrollTop=0;H=sh.offsetHeight||600;o.x=H;o.v=0;apply(H)}
+    if(!d.open){nShow();try{sh.focus({preventScroll:true})}catch(e){}sh.scrollTop=0;H=sh.offsetHeight||600;o.x=H;o.v=0;apply(H)}
     closing=false;
     if(RM.matches){apply(0);o.x=0;d.animate([{opacity:0},{opacity:1}],{duration:200});return}
     springTo(o,0,{damping:1,response:.38},apply);
