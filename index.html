@@ -179,6 +179,7 @@ textarea{width:100%;font:13px/1.4 var(--mono);padding:12px;border-radius:10px;bo
 .filebtn{display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer;box-sizing:border-box}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
 #det:focus{outline:none}
+.sheet input.tot{width:100%;font:500 20px var(--mono);text-align:center;padding:10px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink)}
 dialog.sht[open]{overflow:clip}dialog.sht .sheet:focus{outline:none}
 html.modal,html.modal body{overflow:hidden}html.modal .bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 #ghList{margin:8px 0}#ghList button{background:var(--card2)}
@@ -301,10 +302,9 @@ dialog#dDet::backdrop{background:rgba(0,0,0,calc(.3 * var(--p,0)))}
   <label class="f">Kind of study</label><div class="seg" id="lMode" role="group" aria-label="Which kind of minutes you're entering"></div>
   <p class="tiny" id="lModeH">Intensive: grammar, flashcards, close reading. Extensive: graded readers, podcasts, shows. Switch tabs to log minutes of each kind on the same day.</p>
   <label class="f">Minutes per skill <span id="lTot" style="float:right;color:var(--mute);font-weight:500"></span></label><div id="lSk"></div>
-  <label class="f" for="lVoc" id="lVocL">New words learned</label>
-  <div class="step"><button type="button" id="lMinus" aria-label="One fewer word">−</button><input id="lVoc" type="number" inputmode="numeric" min="0" max="9999" value="0"><button type="button" id="lPlus" aria-label="One more word">+</button></div>
-  <div id="lV2W"><label class="f" for="lVoc2" id="lVocL2">New characters learned</label>
-  <div class="step"><button type="button" id="lMinus2" aria-label="One fewer">−</button><input id="lVoc2" type="number" inputmode="numeric" min="0" max="9999" value="0"><button type="button" id="lPlus2" aria-label="One more">+</button></div></div>
+  <div class="two"><div><label class="f" for="lVoc" id="lVocL">Total words you know</label><input id="lVoc" type="number" inputmode="numeric" min="0" max="99999" class="tot"></div>
+  <div id="lV2W"><label class="f" for="lVoc2" id="lVocL2">Unique characters</label><input id="lVoc2" type="number" inputmode="numeric" min="0" max="99999" class="tot"></div></div>
+  <p class="tiny" id="lVocH">Optional. Fill in only when you've counted; leave blank to keep your last total.</p>
   <label class="f" for="lNote">Session notes</label>
   <input type="text" id="lNote" maxlength="200" placeholder="e.g. Textbook ch. 4, podcast ep. 12, tutor call" autocomplete="off">
   <div class="acts"><button type="button" class="ghost" id="lCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
@@ -541,11 +541,16 @@ function note(h,k){return (state.notes[k]&&state.notes[k][h.id])||null}
 const nf=n=>Math.round(n).toLocaleString();
 const mins=n=>{const m=(n&&n.m)||{};return SK.reduce((a,x)=>a+(+m[x[0]]||0),0)};
 function todayChips(h,k){const n=note(h,k);if(!n)return '';const m=n.m||{};
-  const parts=SK.filter(x=>(+m[x[0]]||0)>0||(!n.m&&(n.sk||[]).includes(x[0]))).map(x=>x[1]+(m[x[0]]?' '+(+m[x[0]])+'m':''));if(kindLine(n))parts.unshift(kindLine(n));if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);if(n.v2&&h.unit2)parts.push(`+${+n.v2} ${esc(h.unit2)}`);
+  const parts=SK.filter(x=>(+m[x[0]]||0)>0||(!n.m&&(n.sk||[]).includes(x[0]))).map(x=>x[1]+(m[x[0]]?' '+(+m[x[0]])+'m':''));if(kindLine(n))parts.unshift(kindLine(n));if(isNum(n.tot))parts.push(`${nf(n.tot)} ${esc(h.unit)} known`);if(isNum(n.tot2)&&h.unit2)parts.push(`${nf(n.tot2)} ${esc(h.unit2)}`);
   return parts.length?'<span class="sk">'+parts.join(' · ')+'</span>':''}
-function langTotals(h){const t={v:0,v2:0,r:0,w:0,l:0,s:0,wk:{r:0,w:0,l:0,s:0}};const wkStart=key(addDays(today(),-6));
-  for(const k in state.notes){const n=state.notes[k][h.id];if(!n)continue;t.v+=+n.v||0;t.v2+=+n.v2||0;const m=n.m||{};for(const x of SK){const v=+m[x[0]]||0;t[x[0]]+=v;if(k>=wkStart)t.wk[x[0]]+=v}}
-  t.known=(+h.known||0)+t.v;t.known2=(+h.known2||0)+t.v2;return t}
+const isNum=x=>x!==undefined&&x!==null&&x!==''&&isFinite(+x);
+function vocabAt(h,upto){let v=+h.known||0,v2=+h.known2||0,at='',at2=h.asOf2||'';
+  for(const k of Object.keys(state.notes).sort()){if(upto&&k>upto)break;const n=state.notes[k][h.id];if(!n)continue;
+    if(isNum(n.tot)){v=+n.tot;at=k}else v+=+n.v||0;if(isNum(n.tot2)){v2=+n.tot2;at2=k}else v2+=+n.v2||0}
+  return{v,v2,at,at2}}
+function langTotals(h){const t={r:0,w:0,l:0,s:0,wk:{r:0,w:0,l:0,s:0}};const wkStart=key(addDays(today(),-6));
+  for(const k in state.notes){const n=state.notes[k][h.id];if(!n)continue;const m=n.m||{};for(const x of SK){const v=+m[x[0]]||0;t[x[0]]+=v;if(k>=wkStart)t.wk[x[0]]+=v}}
+  const a=vocabAt(h);t.known=a.v;t.known2=a.v2;t.at=a.at;t.at2=a.at2;return t}
 function progressBar(h){if(!h.target)return '';const t=langTotals(h),p=Math.min(100,t.known/h.target*100);
   let o=`<div class="pb"><div style="width:${p.toFixed(1)}%"></div></div><div class="pbl">${nf(t.known)} / ${nf(h.target)} ${esc(h.unit)}</div>`;
   if(h.unit2&&h.target2){const p2=Math.min(100,t.known2/h.target2*100);o+=`<div class="pb"><div style="width:${p2.toFixed(1)}%;opacity:.6"></div></div><div class="pbl">${nf(t.known2)} / ${nf(h.target2)} ${esc(h.unit2)}</div>`}
@@ -579,8 +584,9 @@ function openLog(h,k,fromCheck){
   const t=today(),d=fromKey(k),diff=Math.round((t-d)/864e5);
   $('lT').textContent=h.name+' · '+(diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}));
   $('lIco').innerHTML=mark(h);$('lform').style.setProperty('--c',h.color);
-  $('lVocL').textContent='New '+h.unit+' learned';$('lV2W').style.display='none';$('lVocL2').textContent='New '+(h.unit2||'')+' learned';$('lVoc2').value=+n.v2||0;
-  $('lVoc').value=logCtx.v;$('lNote').value=logCtx.t;drawLog(true);$('dLog').showModal();
+  {const a=vocabAt(h,k);$('lVocL').textContent='Total '+h.unit+' you know';$('lV2W').style.display=h.unit2?'':'none';$('lVocL2').textContent='Unique '+(h.unit2||'');
+   $('lVoc').value=isNum(n.tot)?n.tot:'';$('lVoc').placeholder=nf(a.v);$('lVoc2').value=isNum(n.tot2)?n.tot2:'';$('lVoc2').placeholder=nf(a.v2);}
+  $('lNote').value=logCtx.t;drawLog(true);$('dLog').showModal();
 }
 function drawLog(full){
   const X=logCtx.mx,cur=X[logCtx.tab],tot=sumSk(X.i)+sumSk(X.e)+sumSk(X.u),g=Math.max(1,+logCtx.h.goalMin||60);
@@ -598,18 +604,14 @@ $('lform').addEventListener('click',e=>{
   if(b.id==='lGoal'){logCtx.goal=!logCtx.goal;logCtx.auto=false;drawLog()}
   else if(b.dataset.mode){logCtx.tab=b.dataset.mode;drawLog(true)}
   else if(b.dataset.mm){const id=b.dataset.mm,c=logCtx.mx[logCtx.tab];c[id]=Math.max(0,Math.min(600,(+c[id]||0)+(+b.dataset.d)));$('m_'+id).value=c[id];drawLog()}
-  else if(b.id==='lMinus')$('lVoc').value=Math.max(0,(+$('lVoc').value||0)-1);
-  else if(b.id==='lPlus')$('lVoc').value=Math.min(9999,(+$('lVoc').value||0)+1);
-  else if(b.id==='lMinus2')$('lVoc2').value=Math.max(0,(+$('lVoc2').value||0)-1);
-  else if(b.id==='lPlus2')$('lVoc2').value=Math.min(9999,(+$('lVoc2').value||0)+1);
   else if(b.id==='lCancel')$('dLog').close();
 });
 $('dLog').addEventListener('click',e=>{if(e.target===$('dLog'))$('dLog').close()});
 $('lform').addEventListener('submit',e=>{
-  e.preventDefault();const{h,k}=logCtx;const v=Math.max(0,Math.min(9999,Math.round(+$('lVoc').value||0)));
+  e.preventDefault();const{h,k}=logCtx;const old=note(h,k)||{},v=+old.v||0,v2=+old.v2||0,rd=id=>{const x=$(id).value.trim();return x===''?null:Math.max(0,Math.min(99999,Math.round(+x)))},tot=rd('lVoc'),tot2=h.unit2?rd('lVoc2'):null;
   const m={},mx={};for(const b of ['i','e','u']){for(const x of SK){const n=Math.round(+logCtx.mx[b][x[0]]||0);if(n>0){(mx[b]=mx[b]||{})[x[0]]=n;m[x[0]]=(m[x[0]]||0)+n}}}
-  const sk=Object.keys(m),tx=$('lNote').value.trim().slice(0,200),v2=h.unit2?Math.max(0,Math.min(9999,Math.round(+$('lVoc2').value||0))):0;
-  if(sk.length||v||v2||tx){(state.notes[k]=state.notes[k]||{})[h.id]=Object.assign({m,sk,v},v2?{v2}:{},tx?{t:tx}:{},(mx.i||mx.e)&&sk.length?{mx}:{})}else if(state.notes[k]){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
+  const sk=Object.keys(m),tx=$('lNote').value.trim().slice(0,200);
+  if(sk.length||v||v2||tx||tot!==null||tot2!==null){(state.notes[k]=state.notes[k]||{})[h.id]=Object.assign({m,sk,v},v2?{v2}:{},tot!==null?{tot}:{},tot2!==null?{tot2}:{},tx?{t:tx}:{},(mx.i||mx.e)&&sk.length?{mx}:{})}else if(state.notes[k]){delete state.notes[k][h.id];if(!Object.keys(state.notes[k]).length)delete state.notes[k]}
   if(logCtx.goal!==isDone(h,k))toggle(h,k);else persist();
   $('dLog').close();render(h.id);if($('dDet').open)drawDet();
 });
@@ -617,7 +619,7 @@ function series(h){
   const keys=Object.keys(state.notes).filter(k=>state.notes[k][h.id]).sort();if(!keys.length)return null;
   const t=today();const out=[];let v=+h.known||0,v2=+h.known2||0;const c={r:0,w:0,l:0,s:0};
   out.push({d:addDays(fromKey(keys[0]),-1),v,v2,r:0,w:0,l:0,s:0});
-  for(let d=fromKey(keys[0]);d<=t;d=addDays(d,1)){const n=note(h,key(d));if(n){v+=+n.v||0;v2+=+n.v2||0;const m=n.m||{};SK.forEach(x=>c[x[0]]+=+m[x[0]]||0)}out.push({d:new Date(d),v,v2,r:c.r,w:c.w,l:c.l,s:c.s})}
+  for(let d=fromKey(keys[0]);d<=t;d=addDays(d,1)){const n=note(h,key(d));if(n){if(isNum(n.tot))v=+n.tot;else v+=+n.v||0;if(isNum(n.tot2))v2=+n.tot2;else v2+=+n.v2||0;const m=n.m||{};SK.forEach(x=>c[x[0]]+=+m[x[0]]||0)}out.push({d:new Date(d),v,v2,r:c.r,w:c.w,l:c.l,s:c.s})}
   return out;
 }
 function paceLine(h,t){
@@ -627,25 +629,25 @@ function paceLine(h,t){
   let out=`${nf(left)} ${u} to go.`;
   const ex=h.exam&&h.exam.date?Math.round((fromKey(h.exam.date)-today())/864e5):0;
   if(ex>0)out+=` To get there by your exam on ${fmtD(h.exam.date)}, you need about <strong>${fmtR(left/ex)} a day</strong>.`;
-  const keys=Object.keys(state.notes).filter(k=>state.notes[k][h.id]&&+state.notes[k][h.id].v>0).sort();
-  if(!keys.length)return `<p>${out} Log new ${u} to see your pace.</p>`;
-  const since=Math.round((today()-fromKey(keys[0]))/864e5)+1,win=Math.min(30,since);
-  const s=key(addDays(today(),-(win-1)));let sum=0;for(const k of keys)if(k>=s)sum+=+state.notes[k][h.id].v||0;
-  const per=sum/win;
-  if(since<7)return `<p>${out} You've logged ${since} day${since>1?'s':''} so far. After a week of logging, I'll estimate your finish date.</p>`;
-  if(!per)return `<p>${out} No new ${u} logged in the last ${win} days.</p>`;
+  const keys=Object.keys(state.notes).filter(k=>{const n=state.notes[k][h.id];return n&&(isNum(n.tot)||+n.v>0)}).sort();
+  if(!keys.length)return `<p>${out} Update your total now and then to see your pace.</p>`;
+  const last=keys[keys.length-1],first=keys[0],span=Math.round((fromKey(last)-fromKey(first))/864e5);
+  if(span<7)return `<p>${out} Once your updates span a week, I'll estimate your finish date.</p>`;
+  const from=keys.find(k=>k>=key(addDays(fromKey(last),-30)))||first,days=Math.max(1,Math.round((fromKey(last)-fromKey(from))/864e5)),
+    per=(vocabAt(h,last).v-vocabAt(h,key(addDays(fromKey(from),-1))).v)/(days+1),win=days+1;
+  if(per<=0)return `<p>${out} Your total hasn't grown over the last ${win} days of updates.</p>`;
   const when=addDays(today(),Math.ceil(left/per)).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
   return `<p>${out} At your pace over the last ${win} days (${fmtR(per)} a day), you'll get there around ${when}.</p>`;
 }
 function chartsHTML(h){
   const t=langTotals(h),allMin=SK.reduce((a,x)=>a+t[x[0]],0),mx=Math.max(1,...SK.map(x=>t[x[0]]));
-  let o=`<div class="chartbox"><h3>${h.target?`Goal: ${nf(h.target)} ${esc(h.unit)}`:`${nf(t.known)} ${esc(h.unit)} known`}</h3>${h.target?`<div class="pb big"><div style="width:${Math.min(100,t.known/h.target*100).toFixed(1)}%"></div></div><div class="pbl"><strong>${nf(t.known)}</strong> known (${nf(+h.known||0)} to start + ${nf(t.v)} logged) · ${Math.floor(Math.min(100,t.known/h.target*100))}%</div>`:''}${h.unit2?`<div class="pbl" style="margin-top:10px"><strong>${esc(h.unit2[0].toUpperCase()+h.unit2.slice(1))}: ${nf(t.known2)}${h.target2?` of ${nf(h.target2)}`:''}</strong>${h.asOf2?` · as of ${fmtD(h.asOf2)}`:''}</div>${h.target2?`<div class="pb big"><div style="width:${Math.min(100,t.known2/h.target2*100).toFixed(1)}%;opacity:.6"></div></div>`:''}`:''}${paceLine(h,t)}${h.exam&&h.exam.need?`<p class="tiny">For your exam: ${esc(h.exam.need)}</p>`:''}</div>`;
+  let o=`<div class="chartbox"><h3>${h.target?`Goal: ${nf(h.target)} ${esc(h.unit)}`:`${nf(t.known)} ${esc(h.unit)} known`}</h3>${h.target?`<div class="pb big"><div style="width:${Math.min(100,t.known/h.target*100).toFixed(1)}%"></div></div><div class="pbl"><strong>${nf(t.known)}</strong> known${t.at?` · updated ${fmtD(t.at)}`:''} · ${Math.floor(Math.min(100,t.known/h.target*100))}%</div>`:''}${h.unit2?`<div class="pbl" style="margin-top:10px"><strong>${esc(h.unit2[0].toUpperCase()+h.unit2.slice(1))}: ${nf(t.known2)}${h.target2?` of ${nf(h.target2)}`:''}</strong>${t.at2?` · updated ${fmtD(t.at2)}`:''}</div>${h.target2?`<div class="pb big"><div style="width:${Math.min(100,t.known2/h.target2*100).toFixed(1)}%;opacity:.6"></div></div>`:''}`:''}${paceLine(h,t)}${h.exam&&h.exam.need?`<p class="tiny">For your exam: ${esc(h.exam.need)}</p>`:''}</div>`;
   o+=examHTML(h);
   o+=`<div class="chartbox"><h3>Minutes by skill</h3><p>${nf(allMin)} min in total (${(allMin/60).toFixed(1)} hours)</p><div class="mb">${SK.map(x=>`<div style="--k:${x[2]}"><span>${x[1]}</span><i><b style="width:${(t[x[0]]/mx*100).toFixed(1)}%"></b></i><em>${nf(t[x[0]])} min</em><small>${nf(t.wk[x[0]])} this week</small></div>`).join('')}</div></div>`;
   o+=mixHTML(h);
   o+=sessionsHTML(h);
   if(!series(h))return o+`<div class="chartbox"><h3>Your progress over time</h3><p>Log a study day (tap the check on the card) and your running totals will chart here.</p></div>`;
-  return o+`<div class="chartbox"><h3>${h.unit[0].toUpperCase()+h.unit.slice(1)} known over time</h3><p>Starting count plus everything you've logged${h.target?'; dashed line is your goal when it is in view':''}</p><div class="fig"><svg id="cV"></svg></div></div>
+  return o+`<div class="chartbox"><h3>${h.unit[0].toUpperCase()+h.unit.slice(1)} known over time</h3><p>Each total you enter; the line stays flat between updates${h.target?'; dashed line is your goal when it is in view':''}</p><div class="fig"><svg id="cV"></svg></div></div>
   <div class="chartbox"><h3>Minutes per skill, running total</h3><p>All the minutes you've logged for each skill, added up</p><div class="fig"><svg id="cS"></svg></div><div class="lg">${SK.map(x=>`<span style="--k:${x[2]}">${x[1]}</span>`).join('')}</div></div>`;
 }
 function plot(el,data,lines,goal){
@@ -746,7 +748,7 @@ function sessionsHTML(h){
   const ks=Object.keys(state.notes).filter(k=>state.notes[k][h.id]).sort().reverse().slice(0,8);
   if(!ks.length)return '';
   return `<div class="chartbox"><h3>Recent sessions</h3><div class="sess">${ks.map(k=>{const n=state.notes[k][h.id],m=n.m||{};
-    const parts=SK.filter(x=>m[x[0]]).map(x=>`${x[1]} ${+m[x[0]]}m`);if(kindLine(n))parts.unshift(kindLine(n));if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);
+    const parts=SK.filter(x=>m[x[0]]).map(x=>`${x[1]} ${+m[x[0]]}m`);if(kindLine(n))parts.unshift(kindLine(n));if(isNum(n.tot))parts.push(`${nf(n.tot)} ${esc(h.unit)} known`);else if(n.v)parts.push(`+${+n.v} ${esc(h.unit)}`);if(isNum(n.tot2)&&h.unit2)parts.push(`${nf(n.tot2)} ${esc(h.unit2)}`);
     return `<button type="button" data-day="${k}"><span class="sd">${fromKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span><span class="sp">${parts.join(' · ')||'Logged'}</span>${n.t?`<span class="sn">${esc(n.t)}</span>`:''}</button>`}).join('')}</div></div>`;
 }
 
@@ -835,8 +837,10 @@ function applyCounts(){
   if(!loaded||!countsDoc||!countsDoc.stamp||state.cstamp===countsDoc.stamp||!Array.isArray(countsDoc.items))return;
   for(const it of countsDoc.items){const h=state.habits.find(x=>x.lang&&new RegExp(String(it.lang||'').replace(/[^a-z]/gi,''),'i').test(x.name));if(!h||!(+it.total>=0))continue;
     const asOf=/^\d{4}-\d{2}-\d{2}$/.test(it.asOf||'')?it.asOf:key(today());
-    if(it.kind==='characters'){h.unit2='characters';let n2=0;for(const k in state.notes){const x=state.notes[k][h.id];if(x)n2+=+x.v2||0}h.known2=Math.max(0,Math.round(+it.total)-n2);h.asOf2=asOf;if(+it.goal>0)h.target2=Math.round(+it.goal)}
-    else{let n=0;for(const k in state.notes)if(k<=asOf){const x=state.notes[k][h.id];if(x)n+=+x.v||0}h.known=Math.max(0,Math.round(+it.total)-n);if(+it.goal>0)h.target=Math.round(+it.goal)}}
+    // a total sent in chat becomes a checkpoint on that day, just like one typed into the log
+    const day=(state.notes[asOf]=state.notes[asOf]||{}),n=(day[h.id]=day[h.id]||{m:{},sk:[],v:0});
+    if(it.kind==='characters'){h.unit2='characters';n.tot2=Math.round(+it.total);if(+it.goal>0)h.target2=Math.round(+it.goal)}
+    else{n.tot=Math.round(+it.total);if(+it.goal>0)h.target=Math.round(+it.goal)}}
   state.cstamp=countsDoc.stamp;persist();render();if($('dDet').open)drawDet();
 }
 function seed(){if(state.habits.length)return migrate();const c=key(today());SEED.forEach(([name,desc,icon,color],i)=>state.habits.push(norm({id:'s'+i+Date.now().toString(36),name,desc,icon,color,days:[0,1,2,3,4,5,6],created:c})));state.mig=4;migrate();render()}
@@ -958,7 +962,7 @@ $('sRestore').addEventListener('click',()=>{try{const d=JSON.parse($('sPaste').v
   const cs=state.cstamp;load(d);state.cstamp=d.cstamp||cs;state.mig=Math.max(+d.mig||0,5);persist();render();$('sMsg').textContent='Restored '+state.habits.length+' habits.';$('sPaste').value=''}catch(e){$('sMsg').textContent='That doesn’t look like a backup from this app.'}});
 $('sChange').addEventListener('click',()=>{$('dSet').close();showLock('set')});
 $('sLock').addEventListener('click',()=>{$('dSet').close();setRemember(false);let s2='';try{s2=localStorage.getItem(PWK)||''}catch(e){}showLock(s2?'unlock':'set')});
-const APP_VERSION='20261210052443';
+const APP_VERSION='20261210063340';
 async function checkUpdate(){if(!STANDALONE)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
   if(v&&v!==APP_VERSION){let tried='';try{tried=sessionStorage.getItem('ht-upd')||''}catch(e){}if(tried===v)return;try{sessionStorage.setItem('ht-upd',v)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v))}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
